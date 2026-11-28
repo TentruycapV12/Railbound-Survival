@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85b8cea9255f0b14ebb04623ae27f935, type: 3}
+  m_Name: Recipe_CraftShotgun
+  m_EditorClassIdentifier: 
+  recipeId: craft_shotgun
+  displayName: Forge Double Shotgun (Tier 2)
+  stationType: 2
+  tierRequired: 2
+  ingredients:
+  - type: 0
+    amount: 2
+  - type: 3
+    amount: 4
+  outputsResource: 0
+  outputResource: 0
+  outputResourceAmount: 1
+  outputTool: {fileID: 11400000, guid: c3f4aaf2c96cc654a9dcaec115d0ef70, type: 2}
+  description: 'Tier 2 Blueprint: Forge a Double-Barrel Shotgun (Slot 4) + 4 shells.'

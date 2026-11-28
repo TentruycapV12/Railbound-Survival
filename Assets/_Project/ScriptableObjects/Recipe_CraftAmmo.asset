@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85b8cea9255f0b14ebb04623ae27f935, type: 3}
+  m_Name: Recipe_CraftAmmo
+  m_EditorClassIdentifier: 
+  recipeId: craft_ammo
+  displayName: Craft Shotgun Shells (x6)
+  stationType: 2
+  tierRequired: 1
+  ingredients:
+  - type: 3
+    amount: 1
+  - type: 1
+    amount: 1
+  outputsResource: 1
+  outputResource: 5
+  outputResourceAmount: 6
+  outputTool: {fileID: 0}
+  description: Craft 6 Shotgun Shells from 1 Iron Ingot + 1 Coal.

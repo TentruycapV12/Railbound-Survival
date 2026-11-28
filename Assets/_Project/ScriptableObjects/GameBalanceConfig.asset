@@ -1,0 +1,72 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 9c7687b3c458a024fbb8ba7fab9dfc72, type: 3}
+  m_Name: GameBalanceConfig
+  m_EditorClassIdentifier: 
+  dayDurationSeconds: 240
+  nightDurationSeconds: 120
+  fastForwardMultiplier: 15
+  targetDays: 5
+  maxFuel: 100
+  startingFuel: 45
+  fuelBurnMovingPerSec: 0.5
+  fuelBurnIdlePerSec: 0.05
+  fuelFromWood: 5
+  fuelFromCoal: 15
+  fuelFromBlueCrystal: 35
+  maxPressure: 100
+  startingPressure: 35
+  optimalPressureMin: 60
+  optimalPressureMax: 85
+  overpressureThreshold: 95
+  overpressureGraceSeconds: 10
+  overpressureBurstDamage: 20
+  pressureBuildRate: 4.5
+  pressureCoolRate: 2.5
+  pressureValveReleaseRate: 18
+  maxDurability: 1000
+  slowSpeed: 5.5
+  fullSpeed: 12.5
+  acceleration: 3.5
+  deceleration: 5
+  maxHealth: 100
+  maxStamina: 100
+  maxHunger: 100
+  maxSanity: 100
+  hungerDrainPerSecond: 0.1388889
+  starvationHealthDrainPerSec: 2
+  healthRegenPerSec: 1.5
+  staminaSprintDrainPerSec: 14
+  staminaJumpCost: 10
+  staminaSwingCost: 8
+  staminaRegenPerSec: 20
+  sanityDrainNightDarkPerSec: 3.5
+  sanityRegenNearLightPerSec: 7
+  walkSpeed: 5
+  sprintSpeed: 8.2
+  jumpHeight: 1.35
+  gravity: -20
+  mouseSensitivity: 2
+  totalRouteDistance: 4500
+  firstStopDistance: 160
+  stopIntervalMin: 240
+  stopIntervalMax: 340
+  woodBarricadeHP: 100
+  ironBarricadeHP: 300
+  spikesHP: 120
+  spikesDamage: 25
+  zombieMaxHP: 80
+  zombieChaseSpeed: 3.5
+  zombieDamageToPlayer: 12
+  zombieDamageToBarricade: 18
+  zombieDamageToTrain: 8
+  baseNightWaveSize: 4

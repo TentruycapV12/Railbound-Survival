@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85b8cea9255f0b14ebb04623ae27f935, type: 3}
+  m_Name: Recipe_SmeltIron
+  m_EditorClassIdentifier: 
+  recipeId: smelt_iron
+  displayName: Smelt Iron Ingot
+  stationType: 1
+  tierRequired: 1
+  ingredients:
+  - type: 2
+    amount: 1
+  - type: 1
+    amount: 1
+  outputsResource: 1
+  outputResource: 3
+  outputResourceAmount: 1
+  outputTool: {fileID: 0}
+  description: Smelt 1 Iron Ore + 1 Coal into 1 Iron Ingot.

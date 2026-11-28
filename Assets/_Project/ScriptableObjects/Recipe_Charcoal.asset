@@ -1,0 +1,26 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85b8cea9255f0b14ebb04623ae27f935, type: 3}
+  m_Name: Recipe_Charcoal
+  m_EditorClassIdentifier: 
+  recipeId: smelt_charcoal
+  displayName: Burn Wood to Coal
+  stationType: 1
+  tierRequired: 1
+  ingredients:
+  - type: 0
+    amount: 3
+  outputsResource: 1
+  outputResource: 1
+  outputResourceAmount: 1
+  outputTool: {fileID: 0}
+  description: Carbonize 3 Wood into 1 Coal.

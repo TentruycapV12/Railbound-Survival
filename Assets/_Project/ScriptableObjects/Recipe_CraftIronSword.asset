@@ -1,0 +1,28 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 85b8cea9255f0b14ebb04623ae27f935, type: 3}
+  m_Name: Recipe_CraftIronSword
+  m_EditorClassIdentifier: 
+  recipeId: craft_iron_sword
+  displayName: Forge Iron Sword
+  stationType: 2
+  tierRequired: 1
+  ingredients:
+  - type: 0
+    amount: 1
+  - type: 3
+    amount: 3
+  outputsResource: 0
+  outputResource: 0
+  outputResourceAmount: 1
+  outputTool: {fileID: 11400000, guid: 79e6d9c3d20228a4c8336835f86e9cc6, type: 2}
+  description: Forge an Iron Sword (Hotbar Slot 4, high melee damage).
