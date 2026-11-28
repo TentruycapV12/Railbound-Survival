@@ -1,5 +1,7 @@
+using System.Collections.Generic;
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Player;
 using TrainSimulator.Train;
 
@@ -20,8 +22,6 @@ namespace TrainSimulator.AI
         private Animator animator;
         private bool useAnimatorController;
         private TrainController trainController;
-        private PlayerStats playerStats;
-        private Inventory playerInventory;
         private BarricadeSlot[] barricades;
 
         private static readonly int HashSpeed = Animator.StringToHash("Speed");
@@ -32,9 +32,39 @@ namespace TrainSimulator.AI
         private float attackTimer = 0f;
         private float groanTimer = 2f;
         private bool isDead = false;
+        private ulong lastAttackerClientId = NetSession.NoClient;
+
+        // Puppet (client copy of a host-run enemy) interpolation targets
+        private bool hasPuppetTarget = false;
+        private Vector3 puppetTargetPos;
+        private float puppetTargetYaw;
+        private bool puppetMoving;
+        private byte puppetAttackSeq;
+
+        /// <summary>Every enemy alive on this machine (host-run ones and client puppets).</summary>
+        private static readonly List<EnemyAI> registry = new List<EnemyAI>();
+        public static IReadOnlyList<EnemyAI> All => registry;
 
         public bool IsDead => isDead;
         public float CurrentHP => currentHP;
+
+        /// <summary>Id given by the host in a co-op session (0 = not assigned).</summary>
+        public int NetId { get; set; }
+
+        /// <summary>True for a client-side copy that is driven by host snapshots and runs no AI.</summary>
+        public bool IsPuppet { get; private set; }
+
+        /// <summary>True while the enemy walked this frame (sent to clients for animation).</summary>
+        public bool IsMovingNow { get; private set; }
+
+        /// <summary>Incremented on every attack swing (sent to clients to trigger the animation).</summary>
+        public byte AttackSeq { get; private set; }
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics()
+        {
+            registry.Clear();
+        }
 
         public void Initialize(GameBalanceConfig cfg)
         {
@@ -47,6 +77,13 @@ namespace TrainSimulator.AI
                 dmgToBarricade = cfg.zombieDamageToBarricade;
                 dmgToTrain = cfg.zombieDamageToTrain;
             }
+        }
+
+        /// <summary>Turns this instance into a client puppet of the host enemy with the given id.</summary>
+        public void ConfigureAsPuppet(int netId)
+        {
+            NetId = netId;
+            IsPuppet = true;
         }
 
         private void Awake()
@@ -64,10 +101,17 @@ namespace TrainSimulator.AI
                 if (procAnim == null) procAnim = gameObject.AddComponent<ZombieProceduralAnimator>();
             }
             currentHP = maxHP;
+            registry.Add(this);
+        }
+
+        private void OnDestroy()
+        {
+            registry.Remove(this);
         }
 
         private void SetMoveAnim(float speed)
         {
+            IsMovingNow = speed > 0.05f;
             if (useAnimatorController && animator != null)
             {
                 animator.SetFloat(HashSpeed, speed);
@@ -81,6 +125,12 @@ namespace TrainSimulator.AI
 
         private void TriggerAttackAnim()
         {
+            unchecked { AttackSeq++; }
+            PlayAttackAnim();
+        }
+
+        private void PlayAttackAnim()
+        {
             if (useAnimatorController && animator != null)
                 animator.SetTrigger(HashAttack);
             else if (procAnim != null)
@@ -90,8 +140,6 @@ namespace TrainSimulator.AI
         private void Start()
         {
             trainController = FindObjectOfType<TrainController>();
-            playerStats = FindObjectOfType<PlayerStats>();
-            playerInventory = FindObjectOfType<Inventory>();
             barricades = FindObjectsOfType<BarricadeSlot>();
             groanTimer = Random.Range(1.5f, 6.0f);
         }
@@ -102,14 +150,26 @@ namespace TrainSimulator.AI
             if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
 
             float dt = Time.deltaTime;
+
+            if (IsPuppet)
+            {
+                UpdatePuppet(dt);
+                return;
+            }
+
+            // A host-run enemy left over on a machine that became a client waits to be cleaned up,
+            // and nothing attacks while the crew is still in the lobby.
+            if (NetSession.IsReplica || NetSession.IsInLobby) return;
+
             if (attackTimer > 0f) attackTimer -= dt;
+
+            PlayerStats nearestPlayer = PlayerRegistry.FindNearestAlive(transform.position, out float distToPlayer);
 
             groanTimer -= dt;
             if (groanTimer <= 0f)
             {
                 groanTimer = Random.Range(4.5f, 9.0f);
-                if (SoundManager.Instance != null && playerStats != null &&
-                    Vector3.Distance(transform.position, playerStats.transform.position) < 28f)
+                if (SoundManager.Instance != null && nearestPlayer != null && distToPlayer < 28f)
                 {
                     SoundManager.Instance.PlayZombieGroan();
                 }
@@ -127,11 +187,10 @@ namespace TrainSimulator.AI
             }
 
             // Target selection:
-            // 1. If Player is outside train (ground) or very close (<2.5m)
-            if (playerStats != null)
+            // 1. The nearest living player, if they are outside the train (ground) or very close (<2.6m)
+            if (nearestPlayer != null)
             {
-                Vector3 pPos = playerStats.transform.position;
-                float distToPlayer = Vector3.Distance(transform.position, pPos);
+                Vector3 pPos = nearestPlayer.transform.position;
                 bool playerOutside = pPos.y < 0.72f;
                 if (playerOutside || distToPlayer < 2.6f)
                 {
@@ -147,7 +206,7 @@ namespace TrainSimulator.AI
                         {
                             attackTimer = attackInterval;
                             TriggerAttackAnim();
-                            playerStats.TakeDamage(dmgToPlayer);
+                            nearestPlayer.TakeDamage(dmgToPlayer);
                             if (SoundManager.Instance != null) SoundManager.Instance.PlayZombieGroan();
                         }
                     }
@@ -209,6 +268,40 @@ namespace TrainSimulator.AI
             }
         }
 
+        /// <summary>Client side: latest state of this enemy from the host.</summary>
+        public void ApplyPuppetState(Vector3 pos, float yaw, float hp, bool moving, byte attackSeq)
+        {
+            if (!hasPuppetTarget)
+            {
+                // First sample: appear in place instead of sliding in from the spawn point.
+                transform.position = pos;
+                transform.rotation = Quaternion.Euler(0f, yaw, 0f);
+                puppetAttackSeq = attackSeq;
+                hasPuppetTarget = true;
+            }
+
+            puppetTargetPos = pos;
+            puppetTargetYaw = yaw;
+            puppetMoving = moving;
+            currentHP = hp;
+
+            if (attackSeq != puppetAttackSeq)
+            {
+                puppetAttackSeq = attackSeq;
+                PlayAttackAnim();
+            }
+        }
+
+        private void UpdatePuppet(float dt)
+        {
+            if (!hasPuppetTarget) return;
+
+            float blend = 1f - Mathf.Exp(-12f * dt);
+            transform.position = Vector3.Lerp(transform.position, puppetTargetPos, blend);
+            transform.rotation = Quaternion.Slerp(transform.rotation, Quaternion.Euler(0f, puppetTargetYaw, 0f), blend);
+            SetMoveAnim(puppetMoving ? chaseSpeed : 0f);
+        }
+
         private BarricadeSlot FindNearestIntactBarricade()
         {
             if (barricades == null || barricades.Length == 0)
@@ -264,9 +357,28 @@ namespace TrainSimulator.AI
                 transform.rotation = Quaternion.LookRotation(dir.normalized);
         }
 
+        /// <summary>Damage dealt by the player controlled on this machine.</summary>
         public void TakeDamage(float dmg, Vector3 knockImpulse)
         {
+            TakeDamage(dmg, knockImpulse, NetSession.LocalClientId);
+        }
+
+        /// <summary>
+        /// Damage with an explicit attacker (NetSession.NoClient for traps), who receives the drop on a kill.
+        /// </summary>
+        public void TakeDamage(float dmg, Vector3 knockImpulse, ulong attackerClientId)
+        {
             if (isDead) return;
+
+            if (IsPuppet)
+            {
+                // A client only reports the hit; the host owns the enemy's health.
+                if (NetSession.Ready) NetSession.Shared.RequestDamageEnemyServerRpc(NetId, dmg, knockImpulse);
+                if (SoundManager.Instance != null) SoundManager.Instance.PlayZombieGroan();
+                return;
+            }
+
+            lastAttackerClientId = attackerClientId;
             currentHP -= dmg;
             knockImpulse.y = 0f;
             transform.position += knockImpulse * 0.35f;
@@ -281,7 +393,42 @@ namespace TrainSimulator.AI
 
         private void Die()
         {
+            PlayDeath();
+
+            ResourceType drop = RollDrop();
+            if (NetSession.IsServer && NetSession.Ready)
+            {
+                NetSession.Shared.BroadcastEnemyDied(NetId);
+                if (lastAttackerClientId != NetSession.NoClient)
+                {
+                    NetSession.Shared.GrantResourceTo(lastAttackerClientId, drop, 1);
+                }
+            }
+            else
+            {
+                Inventory inv = NetSession.LocalInventory != null ? NetSession.LocalInventory : FindObjectOfType<Inventory>();
+                if (inv != null) inv.AddResource(drop, 1);
+            }
+        }
+
+        private static ResourceType RollDrop()
+        {
+            int roll = Random.Range(0, 3);
+            return roll == 0 ? ResourceType.Coal : (roll == 1 ? ResourceType.IronOre : ResourceType.Wood);
+        }
+
+        /// <summary>Client side: the host reported this enemy dead.</summary>
+        public void DiePuppet()
+        {
+            if (isDead) return;
+            PlayDeath();
+        }
+
+        /// <summary>Death animation, colliders off, kill counter, delayed cleanup. Same on every machine.</summary>
+        private void PlayDeath()
+        {
             isDead = true;
+            IsMovingNow = false;
             if (useAnimatorController && animator != null)
             {
                 animator.SetFloat(HashSpeed, 0f);
@@ -296,13 +443,6 @@ namespace TrainSimulator.AI
                 c.enabled = false;
 
             if (GameManager.Instance != null) GameManager.Instance.RegisterEnemyKilled();
-
-            if (playerInventory != null)
-            {
-                int roll = Random.Range(0, 3);
-                ResourceType drop = roll == 0 ? ResourceType.Coal : (roll == 1 ? ResourceType.IronOre : ResourceType.Wood);
-                playerInventory.AddResource(drop, 1);
-            }
 
             Destroy(gameObject, 4.5f);
         }

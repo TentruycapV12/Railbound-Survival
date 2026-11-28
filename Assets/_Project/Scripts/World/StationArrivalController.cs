@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Train;
 
 namespace TrainSimulator.World
@@ -38,6 +39,12 @@ namespace TrainSimulator.World
         public bool IsStationSafeZoneActive { get; private set; }
         public bool HasArrivedAtCurrentStation => hasArrivedAtCurrentStation;
         public GameObject ActiveStationInstance => activeStationInstance;
+
+        /// <summary>Day of the station currently in the world (0 before the first one).</summary>
+        public int CurrentStationDay => lastTriggeredDay;
+
+        /// <summary>World Z of the current station, used to place it identically for players who join late.</summary>
+        public float CurrentStationZ => activeStationInstance != null ? activeStationInstance.transform.position.z : 0f;
 
         public void EditorAssignReferences(
             TimeManager tm,
@@ -142,6 +149,10 @@ namespace TrainSimulator.World
         {
             if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
 
+            // Clients wait for the host to say where the station is, so every machine
+            // places it at exactly the same spot the host's train will stop at.
+            if (NetSession.IsReplica || NetSession.IsInLobby) return;
+
             if (!isNight && day > lastTriggeredDay && hour24 >= arrivalHour24)
             {
                 TriggerDailyStationArrival(day);
@@ -157,12 +168,45 @@ namespace TrainSimulator.World
 
         public void TriggerDailyStationArrival(int day)
         {
+            // Only the authority decides where the daily station appears.
+            if (NetSession.IsReplica) return;
+
             ResolveMissingReferences();
+
+            // Compute safe braking position ahead of Gevo nose, flush to left side of track
+            float trainZ = trainRoot != null ? trainRoot.position.z : 0f;
+            float noseZ = trainZ + locomotiveNoseOffsetZ;
+            float stationZ = noseZ + safeBrakeDistanceAheadOfNose;
+
+            if (!SpawnStationAt(day, stationZ)) return;
+
+            if (NetSession.IsServer && NetSession.Ready)
+            {
+                NetSession.Shared.BroadcastStationSpawned(day, stationZ);
+            }
+
+            // Smoothly brake/approach the train so the Gevo locomotive aligns alongside the platform
+            float targetTrainStopZ = stationZ - platformStopAlignmentOffsetZ;
+            if (trainController != null)
+            {
+                NetSession.Notify($"06:00 AM — Station ahead ({safeBrakeDistanceAheadOfNose:0}m)! Train braking for arrival.");
+                trainController.BeginStationBraking(targetTrainStopZ, OnTrainArrivedAtStation);
+            }
+            else
+            {
+                OnTrainArrivedAtStation();
+            }
+        }
+
+        /// <summary>
+        /// Replaces the previous day's station with a new, still locked one at the given Z.
+        /// </summary>
+        private bool SpawnStationAt(int day, float stationZ)
+        {
             lastTriggeredDay = day;
             hasArrivedAtCurrentStation = false;
             IsStationSafeZoneActive = false;
 
-            // 1. Remove previous day's station instance if present
             if (activeStationInstance != null)
             {
                 Destroy(activeStationInstance);
@@ -173,13 +217,8 @@ namespace TrainSimulator.World
             if (stationPrefab == null)
             {
                 Debug.LogWarning("[StationArrivalController] stationPrefab is not assigned; cannot spawn daily station.");
-                return;
+                return false;
             }
-
-            // 2. Compute safe braking position ahead of Gevo nose, flush to left side of track
-            float trainZ = trainRoot != null ? trainRoot.position.z : 0f;
-            float noseZ = trainZ + locomotiveNoseOffsetZ;
-            float stationZ = noseZ + safeBrakeDistanceAheadOfNose;
 
             Vector3 spawnPos = new Vector3(stationLeftEdgeX, stationGroundY, stationZ);
             activeStationInstance = Instantiate(stationPrefab, spawnPos, Quaternion.identity);
@@ -187,15 +226,24 @@ namespace TrainSimulator.World
 
             CacheServicePoints(activeStationInstance);
             SetStationServicesUnlocked(false);
+            return true;
+        }
 
-            // 3. Smoothly brake/approach the train so the Gevo locomotive aligns alongside the platform
-            float targetTrainStopZ = stationZ - platformStopAlignmentOffsetZ;
-            if (trainController != null)
+        /// <summary>
+        /// Client side: the host placed (and possibly already docked at) the station for this day.
+        /// </summary>
+        public void ApplyNetworkStation(int day, float stationZ, bool docked)
+        {
+            ResolveMissingReferences();
+
+            bool sameStation = activeStationInstance != null && day == lastTriggeredDay &&
+                               Mathf.Abs(activeStationInstance.transform.position.z - stationZ) < 0.05f;
+            if (!sameStation)
             {
-                EventBus.RaiseNotification($"06:00 AM — Station ahead ({safeBrakeDistanceAheadOfNose:0}m)! Train braking for arrival.");
-                trainController.BeginStationBraking(targetTrainStopZ, OnTrainArrivedAtStation);
+                if (!SpawnStationAt(day, stationZ)) return;
             }
-            else
+
+            if (docked && !hasArrivedAtCurrentStation)
             {
                 OnTrainArrivedAtStation();
             }
@@ -205,6 +253,11 @@ namespace TrainSimulator.World
         {
             hasArrivedAtCurrentStation = true;
             SetStationServicesUnlocked(true);
+
+            if (NetSession.IsServer && NetSession.Ready)
+            {
+                NetSession.Shared.BroadcastStationDocked(lastTriggeredDay, CurrentStationZ);
+            }
 
             if (trainCarBuilder != null)
             {

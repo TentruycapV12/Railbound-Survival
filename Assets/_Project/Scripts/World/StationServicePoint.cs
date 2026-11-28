@@ -1,5 +1,6 @@
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Player;
 using TrainSimulator.Train;
 
@@ -48,7 +49,16 @@ namespace TrainSimulator.World
                 return $"[E] Station Repair Crew (+{repairDurabilityAmount:0} Durability, {repairWoodCost} Wood)";
             }
 
-            return "[E] Station Crane: Couple Boxcar Wagon (15 Wood + 5 Ore)";
+            TrainCarBuilder builder = FindAnyObjectByType<TrainCarBuilder>();
+            if (NetSession.IsOnline && NetSession.Ready)
+            {
+                SharedTrainNetworkManager shared = NetSession.Shared;
+                return $"[E] Station Crane: Couple Boxcar Wagon (Crew stockpile {shared.SharedWood.Value}/{shared.BoxcarWoodCost} Wood, " +
+                       $"{shared.SharedOre.Value}/{shared.BoxcarOreCost} Ore)";
+            }
+            int woodCost = builder != null ? builder.WoodCost : 15;
+            int oreCost = builder != null ? builder.OreCost : 5;
+            return $"[E] Station Crane: Couple Boxcar Wagon ({woodCost} Wood + {oreCost} Ore)";
         }
 
         public void Interact(GameObject interactor)
@@ -60,6 +70,7 @@ namespace TrainSimulator.World
             }
 
             Inventory inv = interactor != null ? interactor.GetComponent<Inventory>() : null;
+            if (inv == null) inv = NetSession.LocalInventory;
             if (inv == null) inv = FindAnyObjectByType<Inventory>();
             if (inv == null) return;
 

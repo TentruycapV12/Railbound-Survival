@@ -17,6 +17,8 @@ namespace TrainSimulator.EditorTools
         private const string BoxcarPrefabPath = "Assets/_Project/Prefabs/Train/BoxcarWagon_Prefab.prefab";
         private const string StationPrefabPath = "Assets/_Project/Prefabs/World/JapaneseStation_Prefab.prefab";
         private const string NetworkPrefabsListPath = "Assets/_Project/Prefabs/DefaultNetworkPrefabs.asset";
+        private const string GameScenePath = "Assets/_Project/Scenes/Stage1_TrainPrototype.unity";
+        private const string SharedSystemName = "SharedTrainSystem";
         private const ushort ServerPort = 7777;
 
         [MenuItem("Tools/Setup 5-Player Co-op")]
@@ -44,21 +46,15 @@ namespace TrainSimulator.EditorTools
             // Remove SharedTrainNetworkManager from NetworkManager root if present (NGO forbids NetworkObject on NetworkManager)
             RemoveExtraComponents<SharedTrainNetworkManager>(nmGo, keepCount: 0);
 
-            // Host SharedTrainNetworkManager on a dedicated child "SharedTrainSystem" with NetworkObject
             Transform oldSharedTr = nmGo.transform.Find("SharedTrainNetworkManager");
             if (oldSharedTr != null)
             {
                 Object.DestroyImmediate(oldSharedTr.gameObject);
             }
 
-            Transform sharedChildTr = nmGo.transform.Find("SharedTrainSystem");
-            GameObject sharedGo = sharedChildTr != null ? sharedChildTr.gameObject : new GameObject("SharedTrainSystem");
-            if (sharedGo.transform.parent != nmGo.transform)
-            {
-                sharedGo.transform.SetParent(nmGo.transform, false);
-            }
-            GetOrAddComponent<NetworkObject>(sharedGo);
-            SharedTrainNetworkManager sharedMgr = GetOrAddComponent<SharedTrainNetworkManager>(sharedGo);
+            // Host SharedTrainNetworkManager on its own root object "SharedTrainSystem" with a NetworkObject.
+            SharedTrainNetworkManager sharedMgr = EnsureSharedTrainSystemAtSceneRoot();
+            GameObject sharedGo = sharedMgr.gameObject;
 
             if (nm.NetworkConfig == null)
             {
@@ -139,6 +135,70 @@ namespace TrainSimulator.EditorTools
             EditorSceneManager.SaveOpenScenes();
 
             Debug.Log("[SetupMultiplayer5P] 5-Player Co-op setup completed, deduplicated, and saved!");
+        }
+
+        /// <summary>
+        /// Opens the game scene, repairs the shared co-op object and saves. Usable from the command line:
+        /// Unity -batchmode -projectPath . -executeMethod TrainSimulator.EditorTools.SetupMultiplayer5P.RepairSharedTrainSystemInGameScene -quit
+        /// </summary>
+        public static void RepairSharedTrainSystemInGameScene()
+        {
+            EditorSceneManager.OpenScene(GameScenePath, OpenSceneMode.Single);
+            RepairSharedTrainSystem();
+        }
+
+        [MenuItem("Tools/Repair Co-op Shared Train System")]
+        public static void RepairSharedTrainSystem()
+        {
+            SharedTrainNetworkManager sharedMgr = EnsureSharedTrainSystemAtSceneRoot();
+            EditorUtility.SetDirty(sharedMgr.gameObject);
+            EditorSceneManager.MarkSceneDirty(sharedMgr.gameObject.scene);
+            EditorSceneManager.SaveOpenScenes();
+            Debug.Log("[SetupMultiplayer5P] SharedTrainSystem is a scene root object with a NetworkObject.");
+        }
+
+        /// <summary>
+        /// The shared co-op object must NOT live on or under the NetworkManager: Netcode strips the
+        /// NetworkObject from anything in the NetworkManager's hierarchy, and a NetworkBehaviour without a
+        /// NetworkObject is never spawned. It therefore gets its own root GameObject in the scene.
+        /// </summary>
+        private static SharedTrainNetworkManager EnsureSharedTrainSystemAtSceneRoot()
+        {
+            SharedTrainNetworkManager sharedMgr = null;
+            SharedTrainNetworkManager[] existing = Object.FindObjectsByType<SharedTrainNetworkManager>(FindObjectsInactive.Include);
+            for (int i = 0; i < existing.Length; i++)
+            {
+                // One that sits on the NetworkManager itself cannot be kept.
+                if (existing[i].GetComponent<NetworkManager>() != null)
+                {
+                    Object.DestroyImmediate(existing[i], true);
+                    continue;
+                }
+
+                if (sharedMgr == null)
+                {
+                    sharedMgr = existing[i];
+                }
+                else
+                {
+                    Debug.LogWarning($"[SetupMultiplayer5P] Removing duplicate SharedTrainNetworkManager on '{existing[i].name}'.");
+                    Object.DestroyImmediate(existing[i].gameObject);
+                }
+            }
+
+            GameObject sharedGo = sharedMgr != null ? sharedMgr.gameObject : new GameObject(SharedSystemName);
+
+            // Move it out of the NetworkManager hierarchy BEFORE adding the NetworkObject.
+            if (sharedGo.transform.parent != null)
+            {
+                sharedGo.transform.SetParent(null, true);
+            }
+            sharedGo.name = SharedSystemName;
+            if (!sharedGo.activeSelf) sharedGo.SetActive(true);
+
+            GetOrAddComponent<NetworkObject>(sharedGo);
+            if (sharedMgr == null) sharedMgr = sharedGo.AddComponent<SharedTrainNetworkManager>();
+            return sharedMgr;
         }
 
         private static void CleanAllNetworkPrefabsLists()

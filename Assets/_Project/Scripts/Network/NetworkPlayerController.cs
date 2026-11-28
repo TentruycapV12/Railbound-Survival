@@ -1,13 +1,20 @@
+using System.Collections;
 using UnityEngine;
 using Unity.Netcode;
+using TrainSimulator.Core;
 using TrainSimulator.Player;
 using TrainSimulator.Train;
+using TrainSimulator.UI;
 
 namespace TrainSimulator.Network
 {
     /// <summary>
-    /// Isolates local Camera/AudioListener/Input to the owning client, spawns the player safely
-    /// on the train floor, and supports riding Gevo Locomotive and Unio 1937 Boxcar floor colliders.
+    /// One player in a co-op session.
+    /// On the machine that owns the player it enables camera/input, hooks the HUD up to this
+    /// player and publishes position, facing and held tool.
+    /// On every other machine it shows a simple body that follows those published values.
+    /// Position is sent relative to the train while riding it, so remote players stay on the
+    /// wagon floor at any train speed.
     /// </summary>
     public class NetworkPlayerController : NetworkBehaviour
     {
@@ -24,10 +31,50 @@ namespace TrainSimulator.Network
         [SerializeField] private float floorCheckRadius = 0.28f;
         [SerializeField] private float floorCheckDistance = 0.65f;
 
+        [Header("Co-op")]
+        [SerializeField] private float respawnDelaySeconds = 5f;
+
+        // Published by the owner, read by everyone else.
+        private NetworkVariable<Vector3> netPosition = new NetworkVariable<Vector3>(
+            Vector3.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private NetworkVariable<bool> netOnTrain = new NetworkVariable<bool>(
+            false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private NetworkVariable<float> netYaw = new NetworkVariable<float>(
+            0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private NetworkVariable<float> netPitch = new NetworkVariable<float>(
+            0f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private NetworkVariable<int> netActiveTool = new NetworkVariable<int>(
+            0, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private NetworkVariable<bool> netTorchOn = new NetworkVariable<bool>(
+            false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+        private NetworkVariable<bool> netIsDead = new NetworkVariable<bool>(
+            false, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
+
+        private PlayerStats playerStats;
+        private Inventory inventory;
+
         private bool isStandingOnTrain = false;
         private Collider currentTrainFloorCollider;
-        private Vector3 lastTrackedTrainPos;
-        private bool hasTrackedTrainPos = false;
+        private bool controlsSuspended = false;
+        private bool placedInWorld = false;
+
+        // Remote copy state
+        private GameObject remoteAvatar;
+        private bool remoteInitialized = false;
+        private bool remoteOnTrain = false;
+        private Vector3 smoothedNetPosition;
+        private float smoothedYaw;
+        private int shownTool = -1;
+        private bool shownTorch = false;
+
+        private static readonly Color[] PlayerColors =
+        {
+            new Color(0.90f, 0.35f, 0.25f),
+            new Color(0.25f, 0.60f, 0.90f),
+            new Color(0.35f, 0.80f, 0.40f),
+            new Color(0.95f, 0.80f, 0.25f),
+            new Color(0.75f, 0.45f, 0.90f)
+        };
 
         public bool IsStandingOnTrain => isStandingOnTrain;
         public Collider CurrentTrainFloorCollider => currentTrainFloorCollider;
@@ -45,6 +92,8 @@ namespace TrainSimulator.Network
             if (interactionSystem == null) interactionSystem = GetComponent<InteractionSystem>();
             if (toolController == null) toolController = GetComponent<PlayerToolController>();
             if (characterController == null) characterController = GetComponent<CharacterController>();
+            if (playerStats == null) playerStats = GetComponent<PlayerStats>();
+            if (inventory == null) inventory = GetComponent<Inventory>();
             if (trainController == null) trainController = FindAnyObjectByType<TrainController>();
         }
 
@@ -57,25 +106,51 @@ namespace TrainSimulator.Network
 
             base.OnNetworkSpawn();
             CacheReferences();
+            SetLocalComponentsEnabled(IsOwner);
 
-            if (!IsOwner)
+            if (IsOwner)
             {
-                SetLocalComponentsEnabled(false);
-                return;
+                NetSession.LocalInventory = inventory;
+                BindSceneToLocalPlayer();
+                if (playerStats != null) playerStats.Died += HandleLocalDeath;
+
+                Cursor.lockState = CursorLockMode.Locked;
+                Cursor.visible = false;
+
+                StartCoroutine(PlaceWhenWorldReady());
             }
-
-            SetLocalComponentsEnabled(true);
-            PlaceOnSafeTrainSpawn();
-
-            Cursor.lockState = CursorLockMode.Locked;
-            Cursor.visible = false;
-
-            if (trainController != null)
+            else
             {
-                lastTrackedTrainPos = trainController.transform.position;
-                hasTrackedTrainPos = true;
+                BuildRemoteAvatar();
+                netIsDead.OnValueChanged += HandleRemoteDeadChanged;
+                if (playerStats != null)
+                {
+                    playerStats.SetDeadRemote(netIsDead.Value);
+                    // Enemies run on the host: when they hit this copy, forward it to the real player.
+                    if (IsServer) playerStats.RemoteDamageRouter = RouteDamageToOwner;
+                }
             }
         }
+
+        public override void OnNetworkDespawn()
+        {
+            if (playerStats != null)
+            {
+                playerStats.Died -= HandleLocalDeath;
+                playerStats.RemoteDamageRouter = null;
+            }
+            netIsDead.OnValueChanged -= HandleRemoteDeadChanged;
+
+            if (IsOwner && NetSession.LocalInventory == inventory)
+            {
+                NetSession.LocalInventory = null;
+            }
+            base.OnNetworkDespawn();
+        }
+
+        // ------------------------------------------------------------------
+        // Owner setup
+        // ------------------------------------------------------------------
 
         private void SetLocalComponentsEnabled(bool isLocalOwner)
         {
@@ -103,10 +178,61 @@ namespace TrainSimulator.Network
                 listeners[i].enabled = isLocalOwner;
             }
 
-            if (firstPersonController != null) firstPersonController.enabled = isLocalOwner;
-            if (interactionSystem != null) interactionSystem.enabled = isLocalOwner;
-            if (toolController != null) toolController.enabled = isLocalOwner;
+            bool controlsOn = isLocalOwner && !controlsSuspended;
+            if (firstPersonController != null) firstPersonController.enabled = controlsOn;
+            if (interactionSystem != null) interactionSystem.enabled = controlsOn;
+            if (toolController != null) toolController.enabled = controlsOn;
             if (characterController != null) characterController.enabled = isLocalOwner;
+
+            // Only the owner simulates hunger, sanity and health; otherwise every copy would
+            // push its own numbers to this machine's HUD.
+            if (playerStats != null) playerStats.enabled = isLocalOwner;
+        }
+
+        /// <summary>
+        /// The HUD, station menus and movement script were wired to the scene's original player.
+        /// Point them at this spawned player instead.
+        /// </summary>
+        private void BindSceneToLocalPlayer()
+        {
+            if (firstPersonController != null && trainController != null)
+            {
+                firstPersonController.BindTrain(trainController);
+            }
+
+            HUDController hud = FindAnyObjectByType<HUDController>();
+            if (hud != null) hud.BindLocalPlayer(inventory, interactionSystem, toolController);
+
+            StationUIController stationUi = FindAnyObjectByType<StationUIController>();
+            if (stationUi != null) stationUi.BindLocalPlayer(inventory);
+
+            EventBus.RaiseInventoryChanged();
+            if (inventory != null) EventBus.RaiseHotbarChanged(inventory.ActiveSlotIndex);
+        }
+
+        /// <summary>
+        /// A joining client must wait until the host's train position has been applied,
+        /// otherwise it would be dropped where the train stood before it moved.
+        /// </summary>
+        private IEnumerator PlaceWhenWorldReady()
+        {
+            float waited = 0f;
+            while (waited < 5f)
+            {
+                bool worldReady = IsServer || (NetSession.Ready && NetSession.Shared.ReplicaStateApplied);
+                if (worldReady) break;
+                waited += Time.unscaledDeltaTime;
+                yield return null;
+            }
+
+            if (trainController == null) trainController = FindAnyObjectByType<TrainController>();
+            if (firstPersonController != null && trainController != null)
+            {
+                firstPersonController.BindTrain(trainController);
+            }
+
+            PlaceOnSafeTrainSpawn();
+            placedInWorld = true;
         }
 
         private void PlaceOnSafeTrainSpawn()
@@ -135,58 +261,100 @@ namespace TrainSimulator.Network
             Physics.SyncTransforms();
         }
 
-        private void Update()
-        {
-            if (!IsSpawned) return;
-
-            if (!gameObject.activeSelf)
-            {
-                gameObject.SetActive(true);
-            }
-
-            SetLocalComponentsEnabled(IsOwner);
-        }
+        // ------------------------------------------------------------------
+        // Per-frame
+        // ------------------------------------------------------------------
 
         private void LateUpdate()
         {
-            if (!IsSpawned || !IsOwner) return;
+            if (!IsSpawned) return;
 
             if (trainController == null)
             {
                 trainController = FindAnyObjectByType<TrainController>();
             }
 
-            UpdateTrainFloorTracking();
+            if (IsOwner)
+            {
+                PublishOwnerState();
+            }
+            else
+            {
+                ApplyRemoteState(Time.deltaTime);
+            }
         }
 
-        private void UpdateTrainFloorTracking()
+        private void PublishOwnerState()
         {
-            isStandingOnTrain = DetectTrainFloorCollider(out currentTrainFloorCollider);
-            if (trainController == null) return;
+            if (!placedInWorld) return;
 
-            Vector3 currentTrainPos = trainController.transform.position;
-            if (!hasTrackedTrainPos)
+            bool detected = DetectTrainFloorCollider(out currentTrainFloorCollider);
+            isStandingOnTrain = firstPersonController != null ? firstPersonController.IsRidingTrain : detected;
+
+            Vector3 trainPos = trainController != null ? trainController.transform.position : Vector3.zero;
+            Vector3 encoded = PlayerNetPose.Encode(transform.position, trainPos, isStandingOnTrain);
+
+            if (netOnTrain.Value != isStandingOnTrain)
             {
-                lastTrackedTrainPos = currentTrainPos;
-                hasTrackedTrainPos = true;
-                return;
+                // Position and frame of reference change together.
+                netOnTrain.Value = isStandingOnTrain;
+                netPosition.Value = encoded;
+            }
+            else if ((encoded - netPosition.Value).sqrMagnitude > 0.0004f)
+            {
+                netPosition.Value = encoded;
             }
 
-            Vector3 frameDelta = currentTrainPos - lastTrackedTrainPos;
-            lastTrackedTrainPos = currentTrainPos;
+            float yaw = transform.eulerAngles.y;
+            if (Mathf.Abs(Mathf.DeltaAngle(yaw, netYaw.Value)) > 0.5f) netYaw.Value = yaw;
 
-            // FirstPersonController already applies trainController.LastFrameDelta during its Update;
-            // only apply fallback motion here when FirstPersonController is absent/disabled.
-            if (isStandingOnTrain && frameDelta != Vector3.zero && (firstPersonController == null || !firstPersonController.enabled))
+            float pitch = firstPersonController != null ? firstPersonController.Pitch : 0f;
+            if (Mathf.Abs(pitch - netPitch.Value) > 1f) netPitch.Value = pitch;
+
+            ToolItemData tool = inventory != null ? inventory.ActiveTool : null;
+            int toolType = tool != null ? (int)tool.toolType : (int)ToolType.None;
+            if (netActiveTool.Value != toolType) netActiveTool.Value = toolType;
+
+            bool torch = toolController != null && toolController.IsTorchOn;
+            if (netTorchOn.Value != torch) netTorchOn.Value = torch;
+        }
+
+        private void ApplyRemoteState(float dt)
+        {
+            bool onTrain = netOnTrain.Value;
+            Vector3 target = netPosition.Value;
+
+            if (!remoteInitialized || onTrain != remoteOnTrain || (target - smoothedNetPosition).sqrMagnitude > 36f)
             {
-                if (characterController != null && characterController.enabled)
-                {
-                    characterController.Move(frameDelta);
-                }
-                else
-                {
-                    transform.position += frameDelta;
-                }
+                // First sample, a change of reference frame, or a teleport: do not blend across it.
+                smoothedNetPosition = target;
+                smoothedYaw = netYaw.Value;
+                remoteOnTrain = onTrain;
+                remoteInitialized = true;
+            }
+            else
+            {
+                float blend = 1f - Mathf.Exp(-14f * dt);
+                smoothedNetPosition = Vector3.Lerp(smoothedNetPosition, target, blend);
+                smoothedYaw = Mathf.LerpAngle(smoothedYaw, netYaw.Value, blend);
+            }
+
+            Vector3 trainPos = trainController != null ? trainController.transform.position : Vector3.zero;
+            transform.SetPositionAndRotation(
+                PlayerNetPose.Decode(smoothedNetPosition, trainPos, onTrain),
+                Quaternion.Euler(0f, smoothedYaw, 0f));
+            isStandingOnTrain = onTrain;
+
+            if (firstPersonController != null && firstPersonController.CameraPivot != null)
+            {
+                firstPersonController.CameraPivot.localRotation = Quaternion.Euler(netPitch.Value, 0f, 0f);
+            }
+
+            if (toolController != null && (shownTool != netActiveTool.Value || shownTorch != netTorchOn.Value))
+            {
+                shownTool = netActiveTool.Value;
+                shownTorch = netTorchOn.Value;
+                toolController.ShowRemoteTool((ToolType)shownTool, shownTorch);
             }
         }
 
@@ -222,6 +390,108 @@ namespace TrainSimulator.Network
             }
 
             return false;
+        }
+
+        // ------------------------------------------------------------------
+        // Remote body
+        // ------------------------------------------------------------------
+
+        private void BuildRemoteAvatar()
+        {
+            if (remoteAvatar != null) return;
+
+            remoteAvatar = new GameObject("RemoteAvatar");
+            remoteAvatar.transform.SetParent(transform, false);
+
+            Color color = PlayerColors[(int)(OwnerClientId % (ulong)PlayerColors.Length)];
+            Material material = null;
+            Shader lit = Shader.Find("Universal Render Pipeline/Lit");
+            if (lit != null)
+            {
+                material = new Material(lit);
+                material.SetColor("_BaseColor", color);
+                material.color = color;
+            }
+
+            // Body
+            GameObject body = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            body.name = "Body";
+            body.transform.SetParent(remoteAvatar.transform, false);
+            body.transform.localPosition = new Vector3(0f, 0.9f, 0f);
+            body.transform.localScale = new Vector3(0.55f, 0.9f, 0.55f);
+            StripCollider(body);
+            if (material != null) body.GetComponent<Renderer>().sharedMaterial = material;
+
+            // Visor shows which way the player faces
+            GameObject visor = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            visor.name = "Visor";
+            visor.transform.SetParent(remoteAvatar.transform, false);
+            visor.transform.localPosition = new Vector3(0f, 1.55f, 0.24f);
+            visor.transform.localScale = new Vector3(0.34f, 0.12f, 0.12f);
+            StripCollider(visor);
+            if (material != null) visor.GetComponent<Renderer>().sharedMaterial = material;
+
+            remoteAvatar.SetActive(!netIsDead.Value);
+        }
+
+        private static void StripCollider(GameObject go)
+        {
+            Collider col = go.GetComponent<Collider>();
+            if (col != null) Destroy(col);
+        }
+
+        private void HandleRemoteDeadChanged(bool previous, bool current)
+        {
+            if (remoteAvatar != null) remoteAvatar.SetActive(!current);
+            if (playerStats != null) playerStats.SetDeadRemote(current);
+            if (current)
+            {
+                EventBus.RaiseNotification($"Player {OwnerClientId + 1} is down — respawning on the train.");
+            }
+        }
+
+        // ------------------------------------------------------------------
+        // Damage, death and respawn
+        // ------------------------------------------------------------------
+
+        private void RouteDamageToOwner(float amount)
+        {
+            if (!IsSpawned || !IsServer) return;
+            TakeDamageClientRpc(amount, new ClientRpcParams
+            {
+                Send = new ClientRpcSendParams { TargetClientIds = new[] { OwnerClientId } }
+            });
+        }
+
+        [ClientRpc]
+        private void TakeDamageClientRpc(float amount, ClientRpcParams clientRpcParams = default)
+        {
+            if (!IsOwner || playerStats == null) return;
+            playerStats.TakeDamage(amount);
+        }
+
+        private void HandleLocalDeath()
+        {
+            if (!IsOwner || !IsSpawned) return;
+            StartCoroutine(RespawnAfterDelay());
+        }
+
+        private IEnumerator RespawnAfterDelay()
+        {
+            netIsDead.Value = true;
+            controlsSuspended = true;
+            SetLocalComponentsEnabled(true);
+            EventBus.RaiseNotification($"You died — respawning on the train in {respawnDelaySeconds:0}s.");
+
+            yield return new WaitForSeconds(respawnDelaySeconds);
+
+            PlaceOnSafeTrainSpawn();
+            if (playerStats != null) playerStats.Revive();
+
+            controlsSuspended = false;
+            SetLocalComponentsEnabled(true);
+            netIsDead.Value = false;
+            EventBus.RaiseNotification("Back on your feet.");
         }
     }
 }

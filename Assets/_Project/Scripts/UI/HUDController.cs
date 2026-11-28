@@ -74,6 +74,18 @@ namespace TrainSimulator.UI
             timeManager = tm; trainController = tc;
         }
 
+        /// <summary>
+        /// Points the HUD at the player controlled on this machine. Needed in co-op, where the
+        /// player is spawned at runtime and the scene's original player object is disabled.
+        /// </summary>
+        public void BindLocalPlayer(Inventory inv, InteractionSystem inter, PlayerToolController tCtrl)
+        {
+            inventory = inv;
+            interactionSystem = inter;
+            toolController = tCtrl;
+            RefreshHotbarAndInventory();
+        }
+
         private void OnEnable()
         {
             EventBus.OnTimeUpdated += HandleTimeUpdated;

@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Player;
 using TrainSimulator.Train;
 using TrainSimulator.World;
@@ -47,6 +48,16 @@ namespace TrainSimulator.UI
             trainController = tc;
             trackGenerator = tg;
             timeManager = tm;
+        }
+
+        /// <summary>
+        /// Points the station menus at the inventory of the player controlled on this machine
+        /// (co-op players are spawned at runtime, so the scene reference is stale).
+        /// </summary>
+        public void BindLocalPlayer(Inventory inv)
+        {
+            inventory = inv;
+            RefreshIfOpen();
         }
 
         private void Awake()
@@ -254,7 +265,7 @@ namespace TrainSimulator.UI
                 tier < 2,
                 () =>
                 {
-                    if (GameManager.Instance != null) GameManager.Instance.UnlockTier(2);
+                    NetSession.UnlockTier(2);
                     if (SoundManager.Instance != null) SoundManager.Instance.PlayCraftForge();
                     RebuildContent();
                 }

@@ -33,6 +33,21 @@ namespace TrainSimulator.Player
 
         public Transform CameraPivot => cameraPivot;
 
+        /// <summary>Camera pitch in degrees (negative looks up), sent to other players.</summary>
+        public float Pitch => pitch;
+
+        /// <summary>True while the player rides the train (standing on it or mid-jump above it).</summary>
+        public bool IsRidingTrain => wasOnTrain;
+
+        /// <summary>
+        /// Scene references cannot be stored in the network player prefab, so the spawned
+        /// player is told which train to ride.
+        /// </summary>
+        public void BindTrain(TrainController train)
+        {
+            trainController = train;
+        }
+
         public void Initialize(GameBalanceConfig balanceConfig, Transform camPivot, TrainController train, PlayerStats stats)
         {
             config = balanceConfig;
@@ -52,6 +67,11 @@ namespace TrainSimulator.Player
                 if (layerIdx >= 0) trainFloorLayer = 1 << layerIdx;
             }
             if (cameraPivot != null) basePivotLocalPos = cameraPivot.localPosition;
+        }
+
+        private void Start()
+        {
+            if (trainController == null) trainController = FindAnyObjectByType<TrainController>();
         }
 
         private void Update()
