@@ -1237,6 +1237,9 @@ MonoBehaviour:
   trainController: {fileID: 0}
   floorCheckRadius: 0.28
   floorCheckDistance: 0.65
+  respawnDelaySeconds: 5
+  remoteAvatarPrefab: {fileID: 6910200484526284952, guid: 25fd2cd605ac93046b70137221b0a8bd,
+    type: 3}
 --- !u!1001 &2981503224215628549
 PrefabInstance:
   m_ObjectHideFlags: 0

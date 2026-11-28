@@ -129,6 +129,18 @@ namespace TrainSimulator.Tests
             return Mathf.Abs(player.position.z - train.position.z) < 40f && player.position.y > 0.7f;
         }
 
+        /// <summary>The other player is drawn with the animated character model, not the fallback capsule.</summary>
+        private static void AssertHasCharacterModel(NetworkPlayerController remotePlayer)
+        {
+            Transform model = remotePlayer.transform.Find("RemoteAvatar/CharacterModel");
+            Assert.IsNotNull(model, "The other player has no character model.");
+            Assert.IsNotNull(model.GetComponentInChildren<SkinnedMeshRenderer>(), "The character model has no skinned mesh.");
+            Animator animator = model.GetComponentInChildren<Animator>();
+            Assert.IsNotNull(animator, "The character model has no Animator.");
+            Assert.IsNotNull(animator.runtimeAnimatorController, "The character model has no animation controller.");
+            Assert.IsFalse(animator.applyRootMotion, "The game moves the body, not the animation.");
+        }
+
         private static int CountDrops(Inventory bag)
         {
             return bag.GetCount(ResourceType.Coal) + bag.GetCount(ResourceType.IronOre) + bag.GetCount(ResourceType.Wood);
@@ -204,6 +216,7 @@ namespace TrainSimulator.Tests
             Assert.IsFalse(clientCopyStats.enabled, "The host does not simulate the other player's survival stats.");
             Assert.IsNotNull(clientCopyStats.RemoteDamageRouter, "Damage to the client's copy is forwarded to the client.");
             Assert.IsNotNull(clientCopy.transform.Find("RemoteAvatar"), "The other player has a visible body.");
+            AssertHasCharacterModel(clientCopy);
             foreach (Camera cam in clientCopy.GetComponentsInChildren<Camera>(true))
             {
                 Assert.IsFalse(cam.enabled, "Only the local player's camera renders.");
@@ -326,6 +339,7 @@ namespace TrainSimulator.Tests
             yield return WaitUntil(() => FindPlayer(false) != null, 20f, "the host's player to appear on the client");
             NetworkPlayerController hostCopy = FindPlayer(false);
             Assert.IsNotNull(hostCopy.transform.Find("RemoteAvatar"), "The host player has a visible body here.");
+            AssertHasCharacterModel(hostCopy);
             Assert.IsFalse(hostCopy.GetComponent<PlayerStats>().enabled);
             yield return WaitUntil(() => IsOnTheTrain(me.transform, train.transform), 20f, "my player to be placed on the train");
             yield return WaitUntil(() => IsOnTheTrain(hostCopy.transform, train.transform), 20f, "the host player to stand on the train here");

@@ -34,6 +34,9 @@ namespace TrainSimulator.Network
         [Header("Co-op")]
         [SerializeField] private float respawnDelaySeconds = 5f;
 
+        [Tooltip("Animated character shown to the other players. A plain capsule is used when empty.")]
+        [SerializeField] private GameObject remoteAvatarPrefab;
+
         // Published by the owner, read by everyone else.
         private NetworkVariable<Vector3> netPosition = new NetworkVariable<Vector3>(
             Vector3.zero, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Owner);
@@ -66,6 +69,10 @@ namespace TrainSimulator.Network
         private float smoothedYaw;
         private int shownTool = -1;
         private bool shownTorch = false;
+        private Animator remoteAnimator;
+        private float remoteAnimSpeed = 0f;
+
+        private static readonly int AnimSpeedHash = Animator.StringToHash("Speed");
 
         private static readonly Color[] PlayerColors =
         {
@@ -335,8 +342,24 @@ namespace TrainSimulator.Network
             else
             {
                 float blend = 1f - Mathf.Exp(-14f * dt);
+                Vector3 before = smoothedNetPosition;
                 smoothedNetPosition = Vector3.Lerp(smoothedNetPosition, target, blend);
                 smoothedYaw = Mathf.LerpAngle(smoothedYaw, netYaw.Value, blend);
+
+                // Walking speed is measured in the same frame of reference the position travels in,
+                // so a player standing still on a moving train plays the idle animation.
+                if (dt > 0.0001f)
+                {
+                    Vector3 step = smoothedNetPosition - before;
+                    step.y = 0f;
+                    float speed = Mathf.Min(step.magnitude / dt, 12f);
+                    remoteAnimSpeed = Mathf.Lerp(remoteAnimSpeed, speed, 1f - Mathf.Exp(-10f * dt));
+                }
+            }
+
+            if (remoteAnimator != null)
+            {
+                remoteAnimator.SetFloat(AnimSpeedHash, remoteAnimSpeed < 0.15f ? 0f : remoteAnimSpeed);
             }
 
             Vector3 trainPos = trainController != null ? trainController.transform.position : Vector3.zero;
@@ -403,6 +426,25 @@ namespace TrainSimulator.Network
             remoteAvatar = new GameObject("RemoteAvatar");
             remoteAvatar.transform.SetParent(transform, false);
 
+            if (remoteAvatarPrefab != null)
+            {
+                GameObject model = Instantiate(remoteAvatarPrefab, remoteAvatar.transform);
+                model.name = "CharacterModel";
+                model.transform.localPosition = Vector3.zero;
+                model.transform.localRotation = Quaternion.identity;
+                foreach (Collider col in model.GetComponentsInChildren<Collider>(true))
+                {
+                    Destroy(col);
+                }
+
+                remoteAnimator = model.GetComponentInChildren<Animator>();
+                if (remoteAnimator != null) remoteAnimator.applyRootMotion = false;
+
+                remoteAvatar.SetActive(!netIsDead.Value);
+                return;
+            }
+
+            // No character model assigned: fall back to a coloured capsule.
             Color color = PlayerColors[(int)(OwnerClientId % (ulong)PlayerColors.Length)];
             Material material = null;
             Shader lit = Shader.Find("Universal Render Pipeline/Lit");
