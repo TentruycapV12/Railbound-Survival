@@ -50,6 +50,9 @@ namespace TrainSimulator.Train
 
         private void Start()
         {
+            GameObject onboardProps = GameObject.Find("TrainAndTrackProps/TrainOnboardProps");
+            if (onboardProps != null) onboardProps.transform.SetParent(transform, true);
+
             UpdateThrottleLamp();
             if (stats != null)
             {

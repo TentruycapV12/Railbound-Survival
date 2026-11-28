@@ -225,9 +225,9 @@ namespace TrainSimulator.World
             gnd.transform.localScale = new Vector3(28f, 1f, ChunkLength);
             if (matGround != null) gnd.GetComponent<Renderer>().sharedMaterial = matGround;
 
-            // Sloped valley hillsides on both sides (|X| = 14..144m)
-            CreateValleySlopeMesh(chunk.transform, -1, zStart, 14f, 144f);
-            CreateValleySlopeMesh(chunk.transform, 1, zStart, 14f, 144f);
+            // Sloped valley hillsides on both sides (|X| = 14..170m)
+            CreateValleySlopeMesh(chunk.transform, -1, zStart, 14f, 170f);
+            CreateValleySlopeMesh(chunk.transform, 1, zStart, 14f, 170f);
 
             // Rails & Ballast
             GameObject lr = GameObject.CreatePrimitive(PrimitiveType.Cube);

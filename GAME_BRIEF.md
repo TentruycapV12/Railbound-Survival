@@ -125,5 +125,10 @@ Trên hành trình 5 ngày, bản đồ sinh ngẫu nhiên 3 loại khu vực c�
 - **Gói Quái vật Đêm Trăng Máu:** `FREE Zombie Male AAB | 1.0` (`Assets/ZombieMale_AAB/`)
   - **Prefab & Animation (`Assets/_Project/Prefabs/PF_ZombieMale_AAB.prefab`):** Kế thừa `ZombieMale_AAB_URP.prefab` chuẩn URP Lit (đã chuyển đổi toàn bộ Material gốc sang URP Lit, gán Layer `Enemy`, `CapsuleCollider`, `EnemyAI.cs`), đi kèm `AC_ZombieMale.controller` và 5 Humanoid clips (`Zombie_Idle`, `Zombie_Walk`, `Zombie_Run`, `Zombie_Attack`, `Zombie_Death` tại `Assets/_Project/Animations/`) gán cho `BloodMoonSpawner`.
 - **Gói `Fabulous Trees - Lowpoly Style` (`Assets/Fabulous Trees - Lowpoly Style/`):** Đã cài đặt trong dự án ở chuẩn URP, không trộn cây low-poly vào Scene để giữ đồng bộ phong cách tả thực với `Pine forest set`.
+- **8 Bộ Model PBR 1k Đạo cụ & Công cụ (`Assets/_Project/Models/Props/` -> `Assets/_Project/Prefabs/Props/`):** Toàn bộ Material đã trích xuất ra thư mục con `Materials/` dùng `"Universal Render Pipeline/Lit"` (`_BaseMap = *_diff*`, `_BumpMap = *_nor_gl*` chuẩn NormalMap, `_MetallicGlossMap = *_metal*/*_rough*`):
+  - `PF_Prop_BarrelStove.prefab` (`barrel_stove_1k`): Lò sưởi thùng phuy đặt trên sàn toa tàu kèm `Point Light` (`#FF9E44`, Intensity `2.5`, Range `6`) và hiệu ứng tàn lửa/khói.
+  - `PF_Prop_Lantern.prefab` (`Lantern_01_1k`): Đèn bão treo trên đầu máy, toa chế tạo và toa kho kèm `Point Light` vàng ấm dẫn đường.
+  - `PF_Prop_WoodenCrate.prefab` (`wooden_crate_01_1k`) & `PF_Prop_PlasticCrate.prefab` (`plastic_crate_01_1k`): Thùng chứa đồ xếp trên toa kho và rải dọc hai bên đường ray kèm `SupplyChest` tương tác `[E]`.
+  - Công cụ cầm tay gắn `Grip` kết nối `PlayerToolController`: `PF_Tool_WoodenAxe.prefab` (`wooden_axe_02_1k`), `PF_Tool_Pickaxe.prefab` (`picke_dirty_01_1k`), `PF_Tool_PipeWrench.prefab` (`pipe_wrench_1k`), `PF_Tool_Flashlight.prefab` (`small_plastic_torch_1k`, bật/tắt bằng phím `[L]`).
 - **Tàu hỏa & Vật phẩm tương tác:** Prefab đoàn tàu, máy móc, vật phẩm và quặng cơ bản (`Assets/_Project/Prefabs/`, vật liệu URP Lit tại `Assets/_Project/Materials/`).
 

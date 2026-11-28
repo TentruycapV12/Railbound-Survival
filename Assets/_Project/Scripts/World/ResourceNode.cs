@@ -92,6 +92,11 @@ namespace TrainSimulator.World
         private void DepleteVisual()
         {
             if (nodeCollider != null) nodeCollider.enabled = false;
+            Collider[] allCols = GetComponentsInChildren<Collider>(true);
+            for (int i = 0; i < allCols.Length; i++)
+            {
+                if (allCols[i] != null) allCols[i].enabled = false;
+            }
             // Shrink visual into a low stump / rubble pile
             visualRoot.localScale = new Vector3(visualRoot.localScale.x, visualRoot.localScale.y * 0.15f, visualRoot.localScale.z);
         }

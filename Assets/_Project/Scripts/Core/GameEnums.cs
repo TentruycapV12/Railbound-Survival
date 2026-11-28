@@ -22,7 +22,8 @@ namespace TrainSimulator.Core
         RepairHammer = 3,
         IronAxe = 4,
         IronSword = 5,
-        Shotgun = 6
+        Shotgun = 6,
+        Flashlight = 7
     }
 
     public enum ThrottleLevel

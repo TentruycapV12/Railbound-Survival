@@ -23,18 +23,21 @@ namespace TrainSimulator.Player
         [SerializeField] private GameObject visualBattleAxe;
         [SerializeField] private GameObject visualSword;
         [SerializeField] private GameObject visualShotgun;
+        [SerializeField] private GameObject visualTorch;
+        [SerializeField] private Light torchLight;
+        private bool isTorchOn = false;
 
         private Camera playerCam;
         private float cooldownTimer = 0f;
         private float swingAnimTimer = 0f;
         private bool isBlocking = false;
-        private Vector3 baseHolderLocalPos = new Vector3(0.42f, -0.34f, 0.62f);
+        private Vector3 baseHolderLocalPos = new Vector3(0.35f, -0.30f, 0.60f);
 
         public string LookTargetPrompt { get; private set; }
 
         public void Initialize(Transform cam, Inventory inv, PlayerStats stats, Transform holder,
             GameObject axeObj, GameObject pickObj, GameObject hammerObj, GameObject battleAxeObj, GameObject swordObj,
-            GameObject shotgunObj = null, Material woodMat = null)
+            GameObject shotgunObj = null, Material woodMat = null, GameObject torchObj = null, Light tLight = null)
         {
             cameraTransform = cam;
             playerCam = cam != null ? cam.GetComponent<Camera>() : null;
@@ -48,6 +51,8 @@ namespace TrainSimulator.Player
             visualSword = swordObj;
             visualShotgun = shotgunObj;
             spikeWoodMaterial = woodMat;
+            if (torchObj != null) visualTorch = torchObj;
+            if (tLight != null) torchLight = tLight;
             if (toolHolder != null) baseHolderLocalPos = toolHolder.localPosition;
         }
 
@@ -65,11 +70,18 @@ namespace TrainSimulator.Player
         {
             if (playerCam == null && cameraTransform != null)
                 playerCam = cameraTransform.GetComponent<Camera>();
+            if (toolHolder != null)
+                baseHolderLocalPos = toolHolder.localPosition;
             UpdateToolVisual();
         }
 
         private void HandleHotbarChanged(int slot)
         {
+            if (inventory != null && inventory.ActiveTool != null && inventory.ActiveTool.toolType == ToolType.Flashlight)
+            {
+                isTorchOn = true;
+                if (torchLight != null) torchLight.enabled = true;
+            }
             UpdateToolVisual();
         }
 
@@ -86,6 +98,7 @@ namespace TrainSimulator.Player
             if (visualBattleAxe != null) visualBattleAxe.SetActive(active.toolType == ToolType.IronAxe);
             if (visualSword != null) visualSword.SetActive(active.toolType == ToolType.IronSword);
             if (visualShotgun != null) visualShotgun.SetActive(active.toolType == ToolType.Shotgun);
+            if (visualTorch != null) visualTorch.SetActive(active.toolType == ToolType.Flashlight);
         }
 
         private void Update()
@@ -98,6 +111,12 @@ namespace TrainSimulator.Player
 
             HandleHotbarInput();
             HandleConsumables();
+            if (Input.GetKeyDown(KeyCode.L))
+            {
+                isTorchOn = !isTorchOn;
+                if (torchLight != null) torchLight.enabled = isTorchOn;
+                EventBus.RaiseNotification(isTorchOn ? "Flashlight ON [L]" : "Flashlight OFF [L]");
+            }
             UpdateLookPrompt();
 
             if (cooldownTimer > 0f) cooldownTimer -= Time.deltaTime;
@@ -237,6 +256,15 @@ namespace TrainSimulator.Player
         {
             if (inventory == null || inventory.ActiveTool == null || cameraTransform == null) return;
             ToolItemData tool = inventory.ActiveTool;
+
+            if (tool.toolType == ToolType.Flashlight)
+            {
+                isTorchOn = !isTorchOn;
+                if (torchLight != null) torchLight.enabled = isTorchOn;
+                cooldownTimer = 0.25f;
+                EventBus.RaiseNotification(isTorchOn ? "Flashlight ON" : "Flashlight OFF");
+                return;
+            }
 
             if (tool.isRanged)
             {

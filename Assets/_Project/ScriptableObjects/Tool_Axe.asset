@@ -19,7 +19,7 @@ MonoBehaviour:
   harvestPower: 25
   repairAmount: 0
   swingCooldown: 0.42
-  range: 3.4
+  range: 3.8
   canHarvestWood: 1
   canHarvestOre: 0
   canRepairTrain: 0

@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Tool_Pickaxe
   m_EditorClassIdentifier: 
   toolType: 2
-  displayName: Mining Pickaxe
+  displayName: Pickaxe
   tier: 1
   damage: 15
   harvestPower: 25
   repairAmount: 0
   swingCooldown: 0.42
-  range: 3.4
+  range: 3.8
   canHarvestWood: 0
   canHarvestOre: 1
   canRepairTrain: 0

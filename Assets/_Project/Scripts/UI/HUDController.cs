@@ -102,11 +102,27 @@ namespace TrainSimulator.UI
 
         private void Start()
         {
+            EnhanceTextCrispness();
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
             if (promptContainer != null) promptContainer.SetActive(false);
             if (notificationText != null) notificationText.text = "[E] Interact  |  [T] Throttle  |  [F] Eat  |  [H] Heal  |  [F1] Speed";
             notificationTimer = 6f;
             RefreshHotbarAndInventory();
+        }
+
+        private void EnhanceTextCrispness()
+        {
+            Text[] allTexts = GetComponentsInChildren<Text>(true);
+            foreach (Text t in allTexts)
+            {
+                if (t == null) continue;
+                t.fontSize = Mathf.Max(t.fontSize, 20);
+                t.fontStyle = FontStyle.Bold;
+                Outline ol = t.GetComponent<Outline>();
+                if (ol == null) ol = t.gameObject.AddComponent<Outline>();
+                ol.effectColor = new Color(0f, 0f, 0f, 0.92f);
+                ol.effectDistance = new Vector2(1.4f, -1.4f);
+            }
         }
 
         private void Update()
