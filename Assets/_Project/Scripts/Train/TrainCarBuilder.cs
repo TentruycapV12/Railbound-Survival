@@ -69,11 +69,23 @@ namespace TrainSimulator.Train
 
         public string GetInteractPrompt()
         {
+            if (TrainSimulator.Network.SharedTrainNetworkManager.Instance != null &&
+                TrainSimulator.Network.SharedTrainNetworkManager.Instance.IsSpawned)
+            {
+                return "[E] Build Boxcar Wagon (45 Wood + 15 Ore Shared)";
+            }
             return $"[E] Build Boxcar Wagon ({woodCost} Wood + {oreCost} Ore)";
         }
 
         public void Interact(GameObject interactor)
         {
+            if (TrainSimulator.Network.SharedTrainNetworkManager.Instance != null &&
+                TrainSimulator.Network.SharedTrainNetworkManager.Instance.IsSpawned)
+            {
+                TrainSimulator.Network.SharedTrainNetworkManager.Instance.RequestBuildBoxcarServerRpc();
+                return;
+            }
+
             Inventory inv = interactor != null ? interactor.GetComponent<Inventory>() : null;
             if (inv == null) inv = FindAnyObjectByType<Inventory>();
             if (inv == null) return;
