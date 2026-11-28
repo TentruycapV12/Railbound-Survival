@@ -23,6 +23,7 @@ namespace TrainSimulator.World
         [SerializeField] private GameBalanceConfig config;
         [SerializeField] private TrainController trainController;
         [SerializeField] private BloodMoonSpawner spawner;
+        [SerializeField] private StationArrivalController stationArrival;
 
         [Header("Materials")]
         [SerializeField] private Material matGround;
@@ -84,6 +85,7 @@ namespace TrainSimulator.World
         {
             if (trainController == null) trainController = FindObjectOfType<TrainController>();
             if (spawner == null) spawner = FindObjectOfType<BloodMoonSpawner>();
+            if (stationArrival == null) stationArrival = FindObjectOfType<StationArrivalController>();
             GenerateRoutePlan();
             UpdateChunksAndStops();
         }
@@ -184,6 +186,11 @@ namespace TrainSimulator.World
                 {
                     nextStop = stop;
                 }
+            }
+
+            if (stationArrival != null && stationArrival.IsStationSafeZoneActive)
+            {
+                inSafeZone = true;
             }
 
             if (GameManager.Instance != null)

@@ -23,9 +23,14 @@ namespace TrainSimulator.Train
         [SerializeField] private ThrottleLevel currentThrottle = ThrottleLevel.Stop;
         [SerializeField] private float currentSpeed = 0f;
 
+        private bool isStationAutoBraking = false;
+        private float stationBrakeTargetZ = 0f;
+        private System.Action onStationArrivedCallback;
+
         public ThrottleLevel CurrentThrottle => currentThrottle;
         public float CurrentSpeed => currentSpeed;
         public bool IsMoving => currentSpeed > 0.05f;
+        public bool IsStationAutoBraking => isStationAutoBraking;
         public Vector3 LastFrameDelta { get; private set; }
         public TrainStats Stats => stats;
 
@@ -70,11 +75,59 @@ namespace TrainSimulator.Train
             {
                 if (Input.GetKeyDown(KeyCode.T))
                 {
-                    CycleThrottle();
+                    if (isStationAutoBraking)
+                        EventBus.RaiseNotification("Approaching Station — Auto-braking engaged.");
+                    else
+                        CycleThrottle();
                 }
             }
 
             float dt = Time.deltaTime;
+
+            if (isStationAutoBraking)
+            {
+                float remaining = stationBrakeTargetZ - transform.position.z;
+                if (remaining <= 0.08f)
+                {
+                    FinishStationBraking();
+                }
+                else
+                {
+                    float slowSpd = config != null ? config.slowSpeed : 5.5f;
+                    float fullSpd = config != null ? config.fullSpeed : 12.5f;
+                    float accel = config != null ? config.acceleration : 3.5f;
+                    float baseDecel = config != null ? Mathf.Max(2.2f, config.deceleration * 0.55f) : 2.75f;
+                    float reqDecel = (currentSpeed * currentSpeed) / (2f * Mathf.Max(0.25f, remaining));
+                    float effDecel = Mathf.Max(baseDecel, reqDecel);
+
+                    float cruiseCap = Mathf.Lerp(slowSpd, fullSpd, Mathf.Clamp01(remaining / 70f));
+                    float brakeCap = Mathf.Sqrt(2f * effDecel * remaining);
+                    float minApproach = remaining > 0.4f ? 0.8f : 0.3f;
+                    float targetSpd = Mathf.Max(minApproach, Mathf.Min(cruiseCap, brakeCap));
+
+                    float rate = targetSpd > currentSpeed ? accel * 0.85f : Mathf.Max(effDecel, 2.5f);
+                    currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpd, rate * dt);
+
+                    float stepZ = currentSpeed * dt;
+                    if (stepZ >= remaining - 0.04f)
+                    {
+                        FinishStationBraking();
+                    }
+                    else
+                    {
+                        float nextZ = Mathf.Min(maxTrackZ, transform.position.z + stepZ);
+                        Vector3 newPos = new Vector3(transform.position.x, transform.position.y, nextZ);
+                        LastFrameDelta = newPos - transform.position;
+                        transform.position = newPos;
+                        SpinWheels(dt);
+                    }
+                }
+
+                UpdateSmokeAndAudio();
+                stats.TickTrainStats(IsMoving, currentThrottle, dt);
+                EventBus.RaiseTrainStatsChanged(stats.Fuel, stats.Pressure, stats.Durability, currentSpeed);
+                return;
+            }
 
             if (stats.Fuel <= 0f && currentThrottle != ThrottleLevel.Stop)
             {
@@ -92,10 +145,10 @@ namespace TrainSimulator.Train
                 targetSpeed = baseSpeed * stats.GetPressureSpeedMultiplier();
             }
 
-            float accel = config != null ? config.acceleration : 3.5f;
-            float decel = config != null ? config.deceleration : 5.0f;
-            float rate = targetSpeed > currentSpeed ? accel : decel;
-            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, rate * dt);
+            float normalAccel = config != null ? config.acceleration : 3.5f;
+            float normalDecel = config != null ? config.deceleration : 5.0f;
+            float normalRate = targetSpeed > currentSpeed ? normalAccel : normalDecel;
+            currentSpeed = Mathf.MoveTowards(currentSpeed, targetSpeed, normalRate * dt);
 
             if (currentSpeed > 0.001f)
             {
@@ -117,22 +170,71 @@ namespace TrainSimulator.Train
                 Vector3 newPos = new Vector3(transform.position.x, transform.position.y, nextZ);
                 LastFrameDelta = newPos - transform.position;
                 transform.position = newPos;
-
-                // Spin wheels around X axis
-                float degPerSec = (currentSpeed / Mathf.Max(0.1f, wheelRadius)) * Mathf.Rad2Deg;
-                for (int i = 0; i < wheels.Count; i++)
-                {
-                    if (wheels[i] != null)
-                    {
-                        wheels[i].Rotate(Vector3.right, degPerSec * dt, Space.Self);
-                    }
-                }
+                SpinWheels(dt);
             }
 
             UpdateSmokeAndAudio();
 
             stats.TickTrainStats(IsMoving, currentThrottle, dt);
             EventBus.RaiseTrainStatsChanged(stats.Fuel, stats.Pressure, stats.Durability, currentSpeed);
+        }
+
+        private void SpinWheels(float dt)
+        {
+            float degPerSec = (currentSpeed / Mathf.Max(0.1f, wheelRadius)) * Mathf.Rad2Deg;
+            for (int i = 0; i < wheels.Count; i++)
+            {
+                if (wheels[i] != null)
+                {
+                    wheels[i].Rotate(Vector3.right, degPerSec * dt, Space.Self);
+                }
+            }
+        }
+
+        private void FinishStationBraking()
+        {
+            float clampedZ = Mathf.Clamp(stationBrakeTargetZ, minTrackZ, maxTrackZ);
+            Vector3 newPos = new Vector3(transform.position.x, transform.position.y, clampedZ);
+            LastFrameDelta = newPos - transform.position;
+            transform.position = newPos;
+
+            currentSpeed = 0f;
+            currentThrottle = ThrottleLevel.Stop;
+            isStationAutoBraking = false;
+            UpdateThrottleLamp();
+
+            if (SoundManager.Instance != null) SoundManager.Instance.PlaySteamHiss();
+
+            System.Action callback = onStationArrivedCallback;
+            onStationArrivedCallback = null;
+            callback?.Invoke();
+        }
+
+        public void BeginStationBraking(float targetStopZ, System.Action onArrived = null)
+        {
+            onStationArrivedCallback = onArrived;
+            float clampedTarget = Mathf.Clamp(targetStopZ, minTrackZ, maxTrackZ);
+            if (transform.position.z >= clampedTarget - 0.08f)
+            {
+                stationBrakeTargetZ = clampedTarget;
+                FinishStationBraking();
+                UpdateSmokeAndAudio();
+                return;
+            }
+
+            isStationAutoBraking = true;
+            stationBrakeTargetZ = clampedTarget;
+            if (currentThrottle == ThrottleLevel.Stop)
+            {
+                currentThrottle = ThrottleLevel.Slow;
+                UpdateThrottleLamp();
+            }
+        }
+
+        public void CancelStationBraking()
+        {
+            isStationAutoBraking = false;
+            onStationArrivedCallback = null;
         }
 
         private void UpdateSmokeAndAudio()
@@ -167,6 +269,11 @@ namespace TrainSimulator.Train
 
         public void CycleThrottle()
         {
+            if (isStationAutoBraking)
+            {
+                EventBus.RaiseNotification("Approaching Station — Auto-braking engaged.");
+                return;
+            }
             if (stats != null && stats.Fuel <= 0f)
             {
                 currentThrottle = ThrottleLevel.Stop;
