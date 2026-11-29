@@ -115,5 +115,11 @@ namespace TrainSimulator.Core
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
         }
+
+        public void SetUIOpen(bool open)
+        {
+            IsUIOpen = open;
+            SetCursorLocked(!open);
+        }
     }
 }

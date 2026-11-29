@@ -1046,6 +1046,7 @@ GameObject:
   - component: {fileID: 280104088456964567}
   - component: {fileID: 319321542300173145}
   - component: {fileID: 2566549390019649703}
+  - component: {fileID: 1336194881449767323}
   m_Layer: 0
   m_Name: Player_NetworkPrefab
   m_TagString: Untagged
@@ -1240,6 +1241,86 @@ MonoBehaviour:
   respawnDelaySeconds: 5
   remoteAvatarPrefab: {fileID: 6910200484526284952, guid: 25fd2cd605ac93046b70137221b0a8bd,
     type: 3}
+--- !u!114 &1336194881449767323
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 8160941917277638906}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d74f8422d932bd84c936174942acd163, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSimulator.UI.Inventory.PlayerInventorySystem
+  ShowTopMostFoldoutHeaderGroup: 1
+  equippedChestArmor: {fileID: 11400000, guid: 39d50afd323691c40aa8c3eee5a57b5b, type: 2}
+  equippedBackpack: {fileID: 11400000, guid: 8693a7079c01a154cb0c5db085525f9c, type: 2}
+  equippedGloves: {fileID: 11400000, guid: de5e97c6a27c7eb44893760548b4ce84, type: 2}
+  craftedSlots:
+  - item: {fileID: 11400000, guid: 47aaaddbb2c36af4aa5f371e0c5c8626, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: d1039b0f327c49248ab72c3ab44e5b6a, type: 2}
+    count: 1
+  - item: {fileID: 11400000, guid: f2e3e48efad21f3429aec9259553bb17, type: 2}
+    count: 12
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  materialSlots:
+  - item: {fileID: 11400000, guid: f1014a27c43104544b9e55f78d8af92a, type: 2}
+    count: 8
+  - item: {fileID: 11400000, guid: 1a09619822cf2f84c9338b26aa7f9dd3, type: 2}
+    count: 6
+  - item: {fileID: 11400000, guid: 28149efd2bf23e34d9a64f5af779156c, type: 2}
+    count: 10
+  - item: {fileID: 11400000, guid: 4b4a8c029c2fff94a9cb86809c9d85a6, type: 2}
+    count: 3
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  extraBackpackSlots:
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  - item: {fileID: 0}
+    count: 0
+  longTermMemory: 65
+  itemDatabase:
+  - {fileID: 11400000, guid: 39d50afd323691c40aa8c3eee5a57b5b, type: 2}
+  - {fileID: 11400000, guid: 8693a7079c01a154cb0c5db085525f9c, type: 2}
+  - {fileID: 11400000, guid: de5e97c6a27c7eb44893760548b4ce84, type: 2}
+  - {fileID: 11400000, guid: 47aaaddbb2c36af4aa5f371e0c5c8626, type: 2}
+  - {fileID: 11400000, guid: d1039b0f327c49248ab72c3ab44e5b6a, type: 2}
+  - {fileID: 11400000, guid: f2e3e48efad21f3429aec9259553bb17, type: 2}
+  - {fileID: 11400000, guid: f1014a27c43104544b9e55f78d8af92a, type: 2}
+  - {fileID: 11400000, guid: 1a09619822cf2f84c9338b26aa7f9dd3, type: 2}
+  - {fileID: 11400000, guid: 28149efd2bf23e34d9a64f5af779156c, type: 2}
+  - {fileID: 11400000, guid: 4b4a8c029c2fff94a9cb86809c9d85a6, type: 2}
+  populateStarterLoadout: 1
 --- !u!1001 &2981503224215628549
 PrefabInstance:
   m_ObjectHideFlags: 0

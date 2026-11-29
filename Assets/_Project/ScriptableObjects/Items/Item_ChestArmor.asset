@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4279960c81328c4e8c077eb1ab9cbcc, type: 3}
+  m_Name: Item_ChestArmor
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSimulator.UI.Inventory.InventoryItemData
+  itemId: chest_armor_leather_iron
+  itemName: "Gi\xE1p ng\u1EF1c Da-S\u1EAFt"
+  category: 0
+  equipSlot: 1
+  icon: {fileID: 21300000, guid: eaad00b17ddb1e345a18ac6de5c0b5a9, type: 3}
+  maxStack: 1
+  conditionLabel: 
+  description: "Gi\xE1p ng\u1EF1c gia c\u1ED1 t\u1EA5m th\xE9p gi\xFAp gi\u1EA3m
+    25% s\xE1t th\u01B0\u01A1ng nh\u1EADn v\xE0o."
+  syncWithCoreResource: 0
+  mappedResource: 3
+  craftIngredients: []
+  craftOutputCount: 1

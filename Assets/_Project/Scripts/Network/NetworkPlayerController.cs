@@ -213,6 +213,9 @@ namespace TrainSimulator.Network
             StationUIController stationUi = FindAnyObjectByType<StationUIController>();
             if (stationUi != null) stationUi.BindLocalPlayer(inventory);
 
+            TrainSimulator.UI.Inventory.SurvivalInventoryUI invUi = FindAnyObjectByType<TrainSimulator.UI.Inventory.SurvivalInventoryUI>();
+            if (invUi != null) invUi.BindLocalPlayer(GetComponent<TrainSimulator.UI.Inventory.PlayerInventorySystem>(), playerStats);
+
             EventBus.RaiseInventoryChanged();
             if (inventory != null) EventBus.RaiseHotbarChanged(inventory.ActiveSlotIndex);
         }

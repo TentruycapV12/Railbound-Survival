@@ -163,6 +163,9 @@ namespace TrainSimulator.Network
             }
             else
             {
+                if (TrainSimulator.Core.GameManager.Instance != null && TrainSimulator.Core.GameManager.Instance.IsUIOpen)
+                    return;
+
                 int playerCount = nm.IsServer
                     ? nm.ConnectedClientsIds.Count
                     : Mathf.Max(1, nm.ConnectedClientsIds.Count);

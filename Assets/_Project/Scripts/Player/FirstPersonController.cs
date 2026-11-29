@@ -76,8 +76,17 @@ namespace TrainSimulator.Player
 
         private void Update()
         {
-            if (GameManager.Instance != null && (GameManager.Instance.IsUIOpen || GameManager.Instance.IsGameOver))
+            if (GameManager.Instance != null && GameManager.Instance.IsGameOver)
                 return;
+
+            if (GameManager.Instance != null && GameManager.Instance.IsUIOpen)
+            {
+                // Keep platform tracking (moving train) and gravity active while UI is open
+                // so the player does not freeze in mid-air or drift off the train.
+                ApplyMovement(default(PlayerInputState), Time.deltaTime);
+                ApplyTrainRumble(false, Time.deltaTime);
+                return;
+            }
 
             PlayerInputState input = ReadInput();
             ApplyLook(input.lookDelta);

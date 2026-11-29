@@ -41,7 +41,7 @@ namespace TrainSimulator.UI
         [SerializeField] private Text gameOverReasonText;
 
         [Header("Scene References")]
-        [SerializeField] private Inventory inventory;
+        [SerializeField] private TrainSimulator.Player.Inventory inventory;
         [SerializeField] private InteractionSystem interactionSystem;
         [SerializeField] private PlayerToolController toolController;
         [SerializeField] private TimeManager timeManager;
@@ -56,7 +56,7 @@ namespace TrainSimulator.UI
             Image hpFill, Text hpTxt, Image stFill, Text stTxt, Image huFill, Text huTxt, Image saFill, Text saTxt,
             Image[] hbBgs, Text[] hbLbls, Text invTxt,
             GameObject prmptBox, Text prmptTxt, Text notifTxt, GameObject goPanel, Text goReason,
-            Inventory inv, InteractionSystem inter, PlayerToolController tCtrl, TimeManager tm, TrainController tc)
+            TrainSimulator.Player.Inventory inv, InteractionSystem inter, PlayerToolController tCtrl, TimeManager tm, TrainController tc)
         {
             fuelFill = fFill; fuelText = fTxt;
             pressureFill = pFill; pressureText = pTxt;
@@ -78,7 +78,7 @@ namespace TrainSimulator.UI
         /// Points the HUD at the player controlled on this machine. Needed in co-op, where the
         /// player is spawned at runtime and the scene's original player object is disabled.
         /// </summary>
-        public void BindLocalPlayer(Inventory inv, InteractionSystem inter, PlayerToolController tCtrl)
+        public void BindLocalPlayer(TrainSimulator.Player.Inventory inv, InteractionSystem inter, PlayerToolController tCtrl)
         {
             inventory = inv;
             interactionSystem = inter;
@@ -115,6 +115,11 @@ namespace TrainSimulator.UI
         private void Start()
         {
             EnhanceTextCrispness();
+            if (GetComponent<TrainSimulator.UI.Inventory.SurvivalInventoryUI>() != null)
+            {
+                Transform oldStats = transform.Find("PlayerHUD_BottomLeft");
+                if (oldStats != null) oldStats.gameObject.SetActive(false);
+            }
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
             if (promptContainer != null) promptContainer.SetActive(false);
             if (notificationText != null) notificationText.text = "[E] Interact  |  [T] Throttle  |  [F] Eat  |  [H] Heal  |  [F1] Speed";
@@ -124,10 +129,12 @@ namespace TrainSimulator.UI
 
         private void EnhanceTextCrispness()
         {
+            Transform survivalRoot = transform.Find("SurvivalInventoryRoot");
             Text[] allTexts = GetComponentsInChildren<Text>(true);
             foreach (Text t in allTexts)
             {
                 if (t == null) continue;
+                if (survivalRoot != null && t.transform.IsChildOf(survivalRoot)) continue;
                 t.fontSize = Mathf.Max(t.fontSize, 20);
                 t.fontStyle = FontStyle.Bold;
                 Outline ol = t.GetComponent<Outline>();

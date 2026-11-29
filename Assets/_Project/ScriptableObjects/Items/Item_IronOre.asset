@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4279960c81328c4e8c077eb1ab9cbcc, type: 3}
+  m_Name: Item_IronOre
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSimulator.UI.Inventory.InventoryItemData
+  itemId: mat_iron_ore
+  itemName: "Qu\u1EB7ng s\u1EAFt"
+  category: 2
+  equipSlot: 0
+  icon: {fileID: 21300000, guid: 481f96ce364cd2c428304d75a322bc53, type: 3}
+  maxStack: 99
+  conditionLabel: 
+  description: "Qu\u1EB7ng s\u1EAFt th\xF4 khai th\xE1c t\u1EEB m\u1ECF \u0111\xE1.
+    D\xF9ng \u0111\u1EC3 luy\u1EC7n th\xE9p v\xE0 \u0111\xFAc v\u0169 kh\xED."
+  syncWithCoreResource: 1
+  mappedResource: 2
+  craftIngredients: []
+  craftOutputCount: 1
