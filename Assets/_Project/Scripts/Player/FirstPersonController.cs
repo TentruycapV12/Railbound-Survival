@@ -107,7 +107,9 @@ namespace TrainSimulator.Player
 
         private void ApplyLook(Vector2 lookDelta)
         {
-            float sens = config != null ? config.mouseSensitivity : 2.0f;
+            float baseSens = config != null ? config.mouseSensitivity : 2.0f;
+            float userMult = PlayerPrefs.GetFloat("Settings_Sensitivity", 1.0f);
+            float sens = baseSens * Mathf.Clamp(userMult, 0.2f, 3.0f);
             transform.Rotate(Vector3.up, lookDelta.x * sens);
 
             pitch -= lookDelta.y * sens;

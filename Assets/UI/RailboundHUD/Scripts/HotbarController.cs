@@ -73,8 +73,14 @@ namespace Railbound.UI.RailboundHUD
                 itemNameGroup.alpha = 0f;
         }
 
+        private void OnEnable()
+        {
+            _hasOverlayTarget = false;
+        }
+
         private void Start()
         {
+            Canvas.ForceUpdateCanvases();
             SelectSlot(0, playSound: false, showName: true, snapOverlay: true);
         }
 
@@ -270,20 +276,26 @@ namespace Railbound.UI.RailboundHUD
 
         private void UpdateOverlayTarget(bool snapImmediately)
         {
-            if (selectionOverlay == null || slots == null || _selectedIndex >= slots.Length)
+            if (selectionOverlay == null || slots == null || _selectedIndex < 0 || _selectedIndex >= slots.Length)
                 return;
 
             HotbarSlotUI targetSlot = slots[_selectedIndex];
             if (targetSlot == null) return;
 
-            // Convert active slot center into selectionOverlay's parent local coordinates
+            // Convert active slot center into selectionOverlay's anchor-relative local coordinates
             RectTransform overlayParent = selectionOverlay.parent as RectTransform;
             if (overlayParent == null) return;
 
             Vector3 worldCenter = targetSlot.RectTransform.TransformPoint(targetSlot.RectTransform.rect.center);
             Vector2 localPoint = overlayParent.InverseTransformPoint(worldCenter);
 
-            _overlayTargetPos = localPoint;
+            Vector2 anchorCenter = (selectionOverlay.anchorMin + selectionOverlay.anchorMax) * 0.5f;
+            Rect parentRect = overlayParent.rect;
+            Vector2 anchorOriginInParent = new Vector2(
+                Mathf.Lerp(parentRect.xMin, parentRect.xMax, anchorCenter.x),
+                Mathf.Lerp(parentRect.yMin, parentRect.yMax, anchorCenter.y));
+
+            _overlayTargetPos = localPoint - anchorOriginInParent;
             _hasOverlayTarget = true;
 
             if (snapImmediately)

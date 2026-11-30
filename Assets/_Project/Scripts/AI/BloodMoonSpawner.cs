@@ -119,6 +119,7 @@ namespace TrainSimulator.AI
 
             EnemyAI ai = zGo.GetComponent<EnemyAI>() ?? zGo.AddComponent<EnemyAI>();
             ai.Initialize(config);
+            ZombieModelRebuilder.UpgradeZombieInstance(zGo);
             return ai;
         }
     }

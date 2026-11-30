@@ -216,6 +216,10 @@ namespace TrainSimulator.Network
             TrainSimulator.UI.Inventory.SurvivalInventoryUI invUi = FindAnyObjectByType<TrainSimulator.UI.Inventory.SurvivalInventoryUI>();
             if (invUi != null) invUi.BindLocalPlayer(GetComponent<TrainSimulator.UI.Inventory.PlayerInventorySystem>(), playerStats);
 
+            RailboundHUDBridge.AttachToScene();
+            if (RailboundHUDBridge.Instance != null)
+                RailboundHUDBridge.Instance.BindLocalPlayer(playerStats, inventory);
+
             EventBus.RaiseInventoryChanged();
             if (inventory != null) EventBus.RaiseHotbarChanged(inventory.ActiveSlotIndex);
         }
@@ -532,6 +536,8 @@ namespace TrainSimulator.Network
 
             PlaceOnSafeTrainSpawn();
             if (playerStats != null) playerStats.Revive();
+            if (RailboundHUDBridge.Instance != null)
+                RailboundHUDBridge.Instance.BindLocalPlayer(playerStats, inventory);
 
             controlsSuspended = false;
             SetLocalComponentsEnabled(true);

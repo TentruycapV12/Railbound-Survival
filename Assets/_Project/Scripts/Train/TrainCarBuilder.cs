@@ -177,6 +177,7 @@ namespace TrainSimulator.Train
 
             GameObject wagon = Instantiate(boxcarPrefab, Vector3.zero, spawnRot);
             wagon.name = $"BoxcarWagon_{coupledWagons.Count + 1:00}";
+            TrainVisualRebuilder.UpgradeBoxcarIfNeeded(wagon);
 
             // The prefab carries a NetworkObject, but wagons are built locally on each machine and
             // never network-spawned. An unspawned NetworkObject refuses to be re-parented, so it is

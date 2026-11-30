@@ -515,7 +515,7 @@ namespace TrainSimulator.World
             SpawnOreNode(parent, center + new Vector3(-2.0f, 0f, 6f), soIron, matIron, resLayer);
             SpawnOreNode(parent, center + new Vector3(3.2f, 0f, -6f), soIron, matIron, resLayer);
 
-            if (crystalModelPrefab != null && soCrystal != null)
+            if (soCrystal != null)
             {
                 GameObject crys = new GameObject("Clearing_BlueCrystal");
                 crys.layer = resLayer;
@@ -523,12 +523,7 @@ namespace TrainSimulator.World
                 crys.transform.position = center + new Vector3(0f, 0f, 0f);
                 BoxCollider bc = crys.AddComponent<BoxCollider>();
                 bc.center = new Vector3(0f, 0.9f, 0f); bc.size = new Vector3(1.6f, 1.9f, 1.6f);
-                GameObject vis = Instantiate(crystalModelPrefab, crys.transform);
-                foreach (MeshRenderer mr in vis.GetComponentsInChildren<MeshRenderer>(true))
-                {
-                    mr.gameObject.layer = resLayer;
-                    mr.sharedMaterial = mr.name == "Crystal" ? matCrystal : matRock;
-                }
+                ResourceModelBuilder.BuildCrystalNodeVisual(crys.transform, resLayer);
                 crys.AddComponent<ResourceNode>().Initialize(soCrystal);
             }
         }
@@ -544,22 +539,7 @@ namespace TrainSimulator.World
             bc.center = new Vector3(0f, 0.55f, 0f);
             bc.size = new Vector3(1.7f, 1.2f, 1.7f);
 
-            if (rockPrefabs.Count > 0 && rockPrefabs[0] != null)
-            {
-                GameObject r = Instantiate(rockPrefabs[0], node.transform);
-                r.transform.localPosition = new Vector3(0f, 0.25f, 0f);
-                r.transform.localScale = new Vector3(0.36f, 0.34f, 0.36f);
-                StripColliders(r);
-                SetLayerRecursive(r, resLayer);
-            }
-            GameObject seam = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            seam.layer = resLayer;
-            seam.transform.SetParent(node.transform, false);
-            seam.transform.localPosition = new Vector3(0f, 0.72f, 0f);
-            seam.transform.localRotation = Quaternion.Euler(20f, 35f, -15f);
-            seam.transform.localScale = new Vector3(0.65f, 0.55f, 0.65f);
-            if (seamMat != null) seam.GetComponent<Renderer>().sharedMaterial = seamMat;
-            Destroy(seam.GetComponent<Collider>());
+            ResourceModelBuilder.UpgradeOreOrCrystalNode(node, data.resourceType);
 
             node.AddComponent<ResourceNode>().Initialize(data);
         }

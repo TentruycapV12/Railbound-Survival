@@ -122,7 +122,7 @@ namespace TrainSimulator.UI
             }
             if (gameOverPanel != null) gameOverPanel.SetActive(false);
             if (promptContainer != null) promptContainer.SetActive(false);
-            if (notificationText != null) notificationText.text = "[E] Interact  |  [T] Throttle  |  [F] Eat  |  [H] Heal  |  [F1] Speed";
+            if (notificationText != null) notificationText.text = "[E] Interact  |  [T] Throttle  |  [Tab] Bag  |  [ESC] Menu";
             notificationTimer = 6f;
             RefreshHotbarAndInventory();
         }

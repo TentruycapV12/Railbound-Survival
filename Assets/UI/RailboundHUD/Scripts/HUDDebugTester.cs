@@ -43,8 +43,15 @@ namespace Railbound.UI.RailboundHUD
         [SerializeField] private float staminaRegenRate = 18f;
 
         [Header("Controls & On-Screen Legend")]
-        [SerializeField] private bool enableHotkeys = true;
+        [SerializeField] private bool enableHotkeys = false;
         [SerializeField] private bool showHotkeyOverlay = false;
+
+        public Sprite SampleAxeIcon => sampleAxeIcon;
+        public Sprite SampleShotgunIcon => sampleShotgunIcon;
+        public Sprite SampleCookedMeatIcon => sampleCookedMeatIcon;
+        public Sprite SampleCanteenIcon => sampleCanteenIcon;
+        public Sprite SampleAetheriumIcon => sampleAetheriumIcon;
+        public Sprite SampleNotebookIcon => sampleNotebookIcon;
 
         private bool _isSyncingFromHud;
         private bool _dirty = true;
@@ -75,6 +82,15 @@ namespace Railbound.UI.RailboundHUD
 
         private void Start()
         {
+            // When the real gameplay HUD bridge is present, yield control to real PlayerStats & Inventory
+            if (GetComponent<TrainSimulator.UI.RailboundHUDBridge>() != null)
+            {
+                enableHotkeys = false;
+                populateSampleHotbarOnStart = false;
+                enabled = false;
+                return;
+            }
+
             PushStatsToHud(snapImmediately: true);
 
             if (populateSampleHotbarOnStart && hotbarController != null)
@@ -90,6 +106,11 @@ namespace Railbound.UI.RailboundHUD
 
         private void Update()
         {
+            if (TrainSimulator.UI.RailboundHUDBridge.Instance != null)
+            {
+                enabled = false;
+                return;
+            }
             if (hudController == null) return;
 
             if (enableHotkeys)

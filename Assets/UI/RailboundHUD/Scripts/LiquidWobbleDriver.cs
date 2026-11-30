@@ -57,6 +57,24 @@ namespace Railbound.UI.RailboundHUD
             InitializeRuntimeMaterial();
         }
 
+        private void OnEnable()
+        {
+            if (_image == null) _image = GetComponent<Image>();
+            if (_runtimeMat == null) InitializeRuntimeMaterial();
+
+            if (_usesLiquidShader)
+            {
+                ApplyFloat(FillAmountID, _currentFill);
+                ApplyFloat(WobbleID, _wobblePosition);
+                if (_hasColorOverride)
+                {
+                    ApplyColor(ColorID, _liquidColor);
+                    ApplyColor(SurfaceColorID, _surfaceColor);
+                    ApplyColor(BackWaveColorID, _backWaveColor);
+                }
+            }
+        }
+
         private void InitializeRuntimeMaterial()
         {
             if (_image == null) return;

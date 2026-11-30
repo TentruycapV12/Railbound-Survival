@@ -152,7 +152,28 @@ namespace Railbound.UI.RailboundHUD
                 _displayStaminaCap = 1f - maxRatio;
 
                 _hasInitializedDisplay = true;
+                EnsureHealthVisualActive();
                 ApplyFillVisuals();
+            }
+        }
+
+        public void EnsureHealthVisualActive()
+        {
+            if (healthFillImage != null)
+            {
+                if (!healthFillImage.gameObject.activeSelf)
+                    healthFillImage.gameObject.SetActive(true);
+                healthFillImage.enabled = true;
+                Color c = healthFillImage.color;
+                if (c.a < 0.99f)
+                {
+                    c.a = 1f;
+                    healthFillImage.color = c;
+                }
+            }
+            if (healthLiquidDriver != null)
+            {
+                healthLiquidDriver.enabled = true;
             }
         }
 

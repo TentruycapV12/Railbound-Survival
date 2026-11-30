@@ -28,6 +28,19 @@ namespace TrainSimulator.Network
         private bool isServicesReady = false;
         private bool isBusy = false;
 
+        public static bool SuppressPreGameOnGUI { get; set; } = true;
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void ResetStatics() => SuppressPreGameOnGUI = true;
+        public string ActiveJoinCode => activeJoinCode;
+        public string StatusMessage => statusMessage;
+        public bool IsBusy => isBusy;
+        public bool IsServicesReady => isServicesReady;
+        public int MaxPlayers => maxPlayers;
+
+        public void StartHostFromMenu() => _ = HostRelayGameAsync();
+        public void StartJoinFromMenu(string code) => _ = JoinRelayGameAsync(code);
+
         private async void Start()
         {
             RegisterConnectionApproval();
@@ -128,6 +141,7 @@ namespace TrainSimulator.Network
             {
                 Cursor.lockState = CursorLockMode.None;
                 Cursor.visible = true;
+                if (SuppressPreGameOnGUI) return;
 
                 GUILayout.BeginArea(new Rect(Screen.width - 260, 15, 245, 175), "5-Player Co-op Lobby", boxStyle);
                 GUILayout.Space(18);
