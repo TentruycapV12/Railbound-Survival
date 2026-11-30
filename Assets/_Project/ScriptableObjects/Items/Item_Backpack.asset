@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4279960c81328c4e8c077eb1ab9cbcc, type: 3}
+  m_Name: Item_Backpack
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSimulator.UI.Inventory.InventoryItemData
+  itemId: backpack_survival
+  itemName: "Ba l\xF4"
+  category: 0
+  equipSlot: 2
+  icon: {fileID: 21300000, guid: 90af817cf5ac93e43b9a838a391b040d, type: 3}
+  maxStack: 1
+  conditionLabel: 
+  description: "Ba l\xF4 sinh t\u1ED3n d\xE3 chi\u1EBFn, m\u1EDF r\u1ED9ng th\xEAm
+    4 \xF4 ch\u1EE9a h\xE0nh trang."
+  syncWithCoreResource: 0
+  mappedResource: 0
+  craftIngredients: []
+  craftOutputCount: 1

@@ -1,5 +1,6 @@
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 
 namespace TrainSimulator.Train
 {
@@ -109,25 +110,41 @@ namespace TrainSimulator.Train
                 return false;
             }
 
+            // Clients ask the host to burn the fuel; the result comes back through the synced stats.
+            if (NetSession.IsReplica)
+            {
+                if (NetSession.Ready) NetSession.Shared.RequestAddFuelServerRpc((int)resourceType);
+                return true;
+            }
+
             fuel = Mathf.Min(MaxFuel, fuel + amount);
             // Burning fresh fuel gives a slight pressure kick
             pressure = Mathf.Min(MaxPressure, pressure + amount * 0.35f);
-            EventBus.RaiseNotification($"Loaded {resourceType} (+{amount:0} Fuel)");
+            NetSession.Notify($"Loaded {resourceType} (+{amount:0} Fuel)");
             return true;
         }
 
         public void ReleasePressure()
         {
+            if (NetSession.IsReplica)
+            {
+                if (NetSession.Ready) NetSession.Shared.RequestReleasePressureServerRpc();
+                return;
+            }
+
             float drop = config != null ? config.pressureValveReleaseRate : 18f;
             pressure = Mathf.Max(20f, pressure - drop);
             overpressureTimer = 0f;
-            EventBus.RaiseNotification($"Steam released! Pressure: {pressure:0}%");
+            NetSession.Notify($"Steam released! Pressure: {pressure:0}%");
         }
 
         public void ApplyDamage(float amount, string reason = "Train damaged!")
         {
+            // Hull damage is decided by the host only (zombie AI and boiler bursts run there).
+            if (NetSession.IsReplica) return;
+
             durability = Mathf.Max(0f, durability - amount);
-            EventBus.RaiseNotification($"{reason} (-{amount:0} Durability)");
+            NetSession.Notify($"{reason} (-{amount:0} Durability)");
             if (durability <= 0f)
             {
                 EventBus.RaiseGameOver("Train hull durability reached 0!");
@@ -137,9 +154,24 @@ namespace TrainSimulator.Train
         public bool Repair(float amount)
         {
             if (durability >= MaxDurability) return false;
+
+            if (NetSession.IsReplica)
+            {
+                if (NetSession.Ready) NetSession.Shared.RequestRepairTrainServerRpc(amount);
+                return true;
+            }
+
             durability = Mathf.Min(MaxDurability, durability + amount);
-            EventBus.RaiseNotification($"Repaired Train (+{amount:0} Durability)");
+            NetSession.Notify($"Repaired Train (+{amount:0} Durability)");
             return true;
+        }
+
+        /// <summary>Client side: adopt the host's boiler and hull values.</summary>
+        public void ApplyNetworkState(float netFuel, float netPressure, float netDurability)
+        {
+            fuel = netFuel;
+            pressure = netPressure;
+            durability = netDurability;
         }
 
         public float GetPressureSpeedMultiplier()

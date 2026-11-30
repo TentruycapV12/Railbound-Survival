@@ -1,6 +1,7 @@
 using UnityEngine;
 using TrainSimulator.Core;
 using TrainSimulator.AI;
+using TrainSimulator.Network;
 
 namespace TrainSimulator.Train
 {
@@ -13,6 +14,9 @@ namespace TrainSimulator.Train
 
         private float timer = 0f;
 
+        /// <summary>Id given by the host in a co-op session (0 when placed offline).</summary>
+        public int NetId { get; set; }
+
         public void Initialize(float maxHp, float dmg)
         {
             hp = maxHp;
@@ -21,6 +25,9 @@ namespace TrainSimulator.Train
 
         private void Update()
         {
+            // On clients the spikes are only a visual: the host deals the damage and removes them.
+            if (NetSession.IsReplica) return;
+
             if (timer > 0f)
             {
                 timer -= Time.deltaTime;
@@ -36,7 +43,7 @@ namespace TrainSimulator.Train
                 {
                     Vector3 pushDir = (enemy.transform.position - transform.position);
                     pushDir.y = 0f;
-                    enemy.TakeDamage(damagePerTick, pushDir.normalized * 1.2f);
+                    enemy.TakeDamage(damagePerTick, pushDir.normalized * 1.2f, NetSession.NoClient);
                     triggered = true;
                 }
             }
@@ -48,6 +55,10 @@ namespace TrainSimulator.Train
                 if (SoundManager.Instance != null) SoundManager.Instance.PlayChopWood();
                 if (hp <= 0f)
                 {
+                    if (NetSession.IsServer && NetSession.Ready)
+                    {
+                        NetSession.Shared.BroadcastSpikesRemoved(NetId);
+                    }
                     Destroy(gameObject);
                 }
             }

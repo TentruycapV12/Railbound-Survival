@@ -1,0 +1,32 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4279960c81328c4e8c077eb1ab9cbcc, type: 3}
+  m_Name: Item_BrassSilverAmmo
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSimulator.UI.Inventory.InventoryItemData
+  itemId: ammo_brass_silver
+  itemName: "\u0110\u1EA1n \u0111\u1ED3ng - b\u1EA1c"
+  category: 1
+  equipSlot: 0
+  icon: {fileID: 21300000, guid: 013765088b9897445ae3d2dee18307a0, type: 3}
+  maxStack: 64
+  conditionLabel: "C\u0168"
+  description: "\u0110\u1EA1n v\u1ECF \u0111\u1ED3ng \u0111\u1EA7u b\u1ECDc b\u1EA1c,
+    g\xE2y s\xE1t th\u01B0\u01A1ng ch\xED m\u1EA1ng l\xEAn sinh v\u1EADt Tr\u0103ng
+    \u0110\u1ECF."
+  syncWithCoreResource: 1
+  mappedResource: 5
+  craftIngredients:
+  - item: {fileID: 11400000, guid: f1014a27c43104544b9e55f78d8af92a, type: 2}
+    amount: 1
+  - item: {fileID: 11400000, guid: 1a09619822cf2f84c9338b26aa7f9dd3, type: 2}
+    amount: 1
+  craftOutputCount: 6

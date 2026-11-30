@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4279960c81328c4e8c077eb1ab9cbcc, type: 3}
+  m_Name: Item_Coal
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSimulator.UI.Inventory.InventoryItemData
+  itemId: mat_coal
+  itemName: "Than \u0111\xE1"
+  category: 2
+  equipSlot: 0
+  icon: {fileID: 21300000, guid: f03307b5612245c41baeee4c4c5c2a42, type: 3}
+  maxStack: 99
+  conditionLabel: 
+  description: "Nhi\xEAn li\u1EC7u ch\xE1y l\xE2u cho n\u1ED3i h\u01A1i \u0111\u1EA7u
+    m\xE1y v\xE0 l\xF2 r\xE8n."
+  syncWithCoreResource: 1
+  mappedResource: 1
+  craftIngredients: []
+  craftOutputCount: 1

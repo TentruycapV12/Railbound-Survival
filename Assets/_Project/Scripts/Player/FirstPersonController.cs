@@ -33,6 +33,21 @@ namespace TrainSimulator.Player
 
         public Transform CameraPivot => cameraPivot;
 
+        /// <summary>Camera pitch in degrees (negative looks up), sent to other players.</summary>
+        public float Pitch => pitch;
+
+        /// <summary>True while the player rides the train (standing on it or mid-jump above it).</summary>
+        public bool IsRidingTrain => wasOnTrain;
+
+        /// <summary>
+        /// Scene references cannot be stored in the network player prefab, so the spawned
+        /// player is told which train to ride.
+        /// </summary>
+        public void BindTrain(TrainController train)
+        {
+            trainController = train;
+        }
+
         public void Initialize(GameBalanceConfig balanceConfig, Transform camPivot, TrainController train, PlayerStats stats)
         {
             config = balanceConfig;
@@ -54,10 +69,24 @@ namespace TrainSimulator.Player
             if (cameraPivot != null) basePivotLocalPos = cameraPivot.localPosition;
         }
 
+        private void Start()
+        {
+            if (trainController == null) trainController = FindAnyObjectByType<TrainController>();
+        }
+
         private void Update()
         {
-            if (GameManager.Instance != null && (GameManager.Instance.IsUIOpen || GameManager.Instance.IsGameOver))
+            if (GameManager.Instance != null && GameManager.Instance.IsGameOver)
                 return;
+
+            if (GameManager.Instance != null && GameManager.Instance.IsUIOpen)
+            {
+                // Keep platform tracking (moving train) and gravity active while UI is open
+                // so the player does not freeze in mid-air or drift off the train.
+                ApplyMovement(default(PlayerInputState), Time.deltaTime);
+                ApplyTrainRumble(false, Time.deltaTime);
+                return;
+            }
 
             PlayerInputState input = ReadInput();
             ApplyLook(input.lookDelta);
@@ -78,7 +107,9 @@ namespace TrainSimulator.Player
 
         private void ApplyLook(Vector2 lookDelta)
         {
-            float sens = config != null ? config.mouseSensitivity : 2.0f;
+            float baseSens = config != null ? config.mouseSensitivity : 2.0f;
+            float userMult = PlayerPrefs.GetFloat("Settings_Sensitivity", 1.0f);
+            float sens = baseSens * Mathf.Clamp(userMult, 0.2f, 3.0f);
             transform.Rotate(Vector3.up, lookDelta.x * sens);
 
             pitch -= lookDelta.y * sens;

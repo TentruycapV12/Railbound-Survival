@@ -1,6 +1,8 @@
 using System.Collections.Generic;
+using Unity.Netcode;
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Player;
 
 namespace TrainSimulator.Train
@@ -27,6 +29,8 @@ namespace TrainSimulator.Train
 
         public int CoupledWagonCount => coupledWagons.Count;
         public Transform CurrentTailCoupler => currentTailCoupler;
+        public int WoodCost => woodCost;
+        public int OreCost => oreCost;
 
         private struct CoupledWagonEntry
         {
@@ -69,16 +73,40 @@ namespace TrainSimulator.Train
 
         public string GetInteractPrompt()
         {
+            if (NetSession.IsOnline && NetSession.Ready)
+            {
+                SharedTrainNetworkManager shared = NetSession.Shared;
+                return $"[E] Build Boxcar Wagon (Crew stockpile {shared.SharedWood.Value}/{shared.BoxcarWoodCost} Wood, " +
+                       $"{shared.SharedOre.Value}/{shared.BoxcarOreCost} Ore — adds what you carry)";
+            }
             return $"[E] Build Boxcar Wagon ({woodCost} Wood + {oreCost} Ore)";
         }
 
         public void Interact(GameObject interactor)
         {
             Inventory inv = interactor != null ? interactor.GetComponent<Inventory>() : null;
+            if (inv == null) inv = NetSession.LocalInventory;
             if (inv == null) inv = FindAnyObjectByType<Inventory>();
             if (inv == null) return;
 
             TryBuildBoxcar(inv, interactor);
+        }
+
+        /// <summary>
+        /// Co-op: the player pays what is still missing from the crew stockpile out of their own bag,
+        /// then the host builds the wagon for everyone once the stockpile covers the cost.
+        /// </summary>
+        private bool ContributeAndRequestBuild(Inventory inv)
+        {
+            SharedTrainNetworkManager shared = NetSession.Shared;
+            int giveWood = SharedStockpileMath.ComputeContribution(inv.GetCount(ResourceType.Wood), shared.SharedWood.Value, shared.BoxcarWoodCost);
+            int giveOre = SharedStockpileMath.ComputeContribution(inv.GetCount(ResourceType.IronOre), shared.SharedOre.Value, shared.BoxcarOreCost);
+
+            if (giveWood > 0) inv.TryConsumeResource(ResourceType.Wood, giveWood);
+            if (giveOre > 0) inv.TryConsumeResource(ResourceType.IronOre, giveOre);
+
+            shared.RequestContributeAndBuildBoxcarServerRpc(giveWood, giveOre);
+            return true;
         }
 
         public bool TryBuildBoxcar(Inventory inv, GameObject interactor = null)
@@ -88,6 +116,11 @@ namespace TrainSimulator.Train
             {
                 EventBus.RaiseNotification("Boxcar prefab is not assigned!");
                 return false;
+            }
+
+            if (NetSession.IsOnline && NetSession.Ready)
+            {
+                return ContributeAndRequestBuild(inv);
             }
 
             int haveWood = inv.GetCount(ResourceType.Wood);
@@ -106,6 +139,33 @@ namespace TrainSimulator.Train
 
             if (!inv.ConsumeIngredients(cost)) return false;
 
+            GameObject built = BuildBoxcarLocal(interactor);
+            if (built == null) return false;
+
+            EventBus.RaiseNotification($"Built & coupled {built.name}! (-{woodCost} Wood, -{oreCost} Ore)");
+            return true;
+        }
+
+        /// <summary>
+        /// Co-op: build wagons until this machine has as many as the host says exist.
+        /// </summary>
+        public void SyncWagonCount(int targetCount)
+        {
+            int guard = 0;
+            while (coupledWagons.Count < targetCount && guard++ < 32)
+            {
+                if (BuildBoxcarLocal(null) == null) break;
+            }
+        }
+
+        /// <summary>
+        /// Spawns one wagon behind the current tail and couples it. No cost is charged here.
+        /// Every machine runs this itself, so the wagon is a plain child of its local train.
+        /// </summary>
+        public GameObject BuildBoxcarLocal(GameObject interactor = null)
+        {
+            if (boxcarPrefab == null) return null;
+
             Transform leadCoupler = currentTailCoupler;
             if (leadCoupler == null && trainController != null)
             {
@@ -115,8 +175,16 @@ namespace TrainSimulator.Train
             Quaternion spawnRot = trainController != null ? trainController.transform.rotation : Quaternion.identity;
             Transform parentTr = trainController != null ? trainController.transform : null;
 
-            GameObject wagon = Instantiate(boxcarPrefab, Vector3.zero, spawnRot, parentTr);
+            GameObject wagon = Instantiate(boxcarPrefab, Vector3.zero, spawnRot);
             wagon.name = $"BoxcarWagon_{coupledWagons.Count + 1:00}";
+            TrainVisualRebuilder.UpgradeBoxcarIfNeeded(wagon);
+
+            // The prefab carries a NetworkObject, but wagons are built locally on each machine and
+            // never network-spawned. An unspawned NetworkObject refuses to be re-parented, so it is
+            // removed before the wagon is attached to the train.
+            NetworkObject wagonNetObj = wagon.GetComponent<NetworkObject>();
+            if (wagonNetObj != null) DestroyImmediate(wagonNetObj);
+            if (parentTr != null) wagon.transform.SetParent(parentTr, true);
 
             Transform frontCoupler = wagon.transform.Find("FrontCoupler");
             Transform rearCoupler = wagon.transform.Find("RearCoupler");
@@ -163,8 +231,7 @@ namespace TrainSimulator.Train
             }
 
             if (SoundManager.Instance != null) SoundManager.Instance.PlayCraftForge();
-            EventBus.RaiseNotification($"Built & coupled {wagon.name}! (-{woodCost} Wood, -{oreCost} Ore)");
-            return true;
+            return wagon;
         }
     }
 }

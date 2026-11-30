@@ -1,5 +1,7 @@
+using System;
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Train;
 
 namespace TrainSimulator.Player
@@ -28,6 +30,18 @@ namespace TrainSimulator.Player
 
         public float MoveSpeedMultiplier => hunger < 20f ? 0.75f : 1.0f;
 
+        /// <summary>True between dying and respawning in a co-op session.</summary>
+        public bool IsDead { get; private set; }
+
+        /// <summary>Raised on the owning machine when this player dies in a co-op session.</summary>
+        public event Action Died;
+
+        /// <summary>
+        /// Set on the host for the copies of other players: damage is forwarded to the
+        /// machine that owns the player instead of being applied to the local copy.
+        /// </summary>
+        public Action<float> RemoteDamageRouter { get; set; }
+
         public void Initialize(GameBalanceConfig balanceConfig)
         {
             config = balanceConfig;
@@ -35,6 +49,16 @@ namespace TrainSimulator.Player
             stamina = MaxStamina;
             hunger = MaxHunger;
             sanity = MaxSanity;
+        }
+
+        private void Awake()
+        {
+            PlayerRegistry.Register(this);
+        }
+
+        private void OnDestroy()
+        {
+            PlayerRegistry.Unregister(this);
         }
 
         private void Start()
@@ -47,6 +71,7 @@ namespace TrainSimulator.Player
         private void Update()
         {
             if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
+            if (IsDead || NetSession.IsInLobby) return;
 
             float dt = Time.deltaTime;
 
@@ -61,7 +86,7 @@ namespace TrainSimulator.Player
                 health = Mathf.Max(0f, health - starveDmg * dt);
                 if (health <= 0f)
                 {
-                    EventBus.RaiseGameOver("Starved to death.");
+                    HandleDeath("Starved to death.");
                     return;
                 }
             }
@@ -124,12 +149,56 @@ namespace TrainSimulator.Player
 
         public void TakeDamage(float amount)
         {
+            if (RemoteDamageRouter != null)
+            {
+                RemoteDamageRouter(amount);
+                return;
+            }
+            if (IsDead) return;
+
             health = Mathf.Max(0f, health - amount);
             EventBus.RaisePlayerStatsChanged(health, stamina, hunger, sanity);
             if (health <= 0f)
             {
-                EventBus.RaiseGameOver("Player died.");
+                HandleDeath("Player died.");
             }
+        }
+
+        /// <summary>
+        /// Offline a dead player ends the run. In co-op the crew keeps going: the player is
+        /// marked dead and the owner respawns them on the train (see NetworkPlayerController).
+        /// </summary>
+        private void HandleDeath(string reason)
+        {
+            if (NetSession.IsOnline)
+            {
+                if (IsDead) return;
+                IsDead = true;
+                health = 0f;
+                EventBus.RaisePlayerStatsChanged(health, stamina, hunger, sanity);
+                Died?.Invoke();
+            }
+            else
+            {
+                EventBus.RaiseGameOver(reason);
+            }
+        }
+
+        /// <summary>Marks a remote copy as dead/alive so enemies on the host ignore or target it.</summary>
+        public void SetDeadRemote(bool dead)
+        {
+            IsDead = dead;
+        }
+
+        /// <summary>Brings a dead co-op player back with partial stats.</summary>
+        public void Revive(float healthFraction = 0.5f, float minHunger = 50f)
+        {
+            IsDead = false;
+            health = Mathf.Clamp(MaxHealth * healthFraction, 1f, MaxHealth);
+            hunger = Mathf.Max(hunger, Mathf.Min(MaxHunger, minHunger));
+            stamina = MaxStamina;
+            sanity = Mathf.Max(sanity, MaxSanity * 0.5f);
+            EventBus.RaisePlayerStatsChanged(health, stamina, hunger, sanity);
         }
 
         public void Heal(float amount)

@@ -73,3 +73,31 @@ Trạng thái thực thi Stage 2 theo `GAME_BRIEF.md` (Autonomous Mode).
 - [x] **Bước 2.6: Lắp ghép Scene Stage 2, Lưu Scene & Kiểm thử PlayMode toàn diện**
   - Tích hợp `TrackGenerator`, `BarricadeSlot`, `MapTable`, `BloodMoonSpawner`, `Shotgun` và `ShirtlessZombie_FREE_URP` vào Scene `Stage1_TrainPrototype.unity`.
   - Kiểm tra Console 0 Compile Errors và chạy PlayMode verification qua Unity Test Runner xác nhận: sinh đường ray vô tận, điểm dừng ngẫu nhiên, đóng ván cửa sổ & đặt chông, Đêm Trăng Máu spawn Zombie tấn công & tiêu diệt bằng vũ khí, 0 lỗi Runtime.
+
+---
+
+# PROGRESS — CO-OP 5 NGƯỜI: Đồng bộ thế giới dùng chung (nhánh `feature/multiplayer-5p`)
+
+Mô hình: **host giữ quyền quyết định**, máy khách chỉ gửi yêu cầu và hiển thị lại trạng thái host công bố.
+
+- [x] **Sửa lỗi gốc:** `SharedTrainSystem` trước đây là con của `NetworkManager` nên Netcode tự gỡ `NetworkObject` và đối tượng không bao giờ được spawn. Nay là đối tượng gốc của scene (menu `Tools/Repair Co-op Shared Train System`, `Tools/Setup 5-Player Co-op` đã sửa theo).
+- [x] **Sảnh chờ:** trước khi Host/Join, đồng hồ, tàu và quái đứng yên.
+- [x] **Host công bố:** đồng hồ ngày/đêm, vị trí/tốc độ/cần gạt tàu, nhiên liệu/áp suất/độ bền, số toa, cấp công nghệ, kho chung Gỗ/Quặng.
+- [x] **Máy khách yêu cầu host:** kéo cần gạt, tua thời gian, nạp nhiên liệu, xả áp, sửa tàu, đóng/sửa rào chắn (host từ chối thì hoàn nguyên liệu), chặt cây/đào mỏ (người ra đòn cuối nhận tài nguyên), mở rương, đặt chông, nối toa bằng kho chung, đánh quái, mở khoá cấp công nghệ.
+- [x] **Người chơi:** mỗi máy tự gửi vị trí của mình theo toạ độ tàu (đứng trên tàu đang chạy không bị trôi), hướng nhìn, công cụ đang cầm, đèn pin; máy khác hiện thân hình đơn giản. HUD và menu trạm gắn vào người chơi của máy đó.
+- [x] **Quái:** AI chỉ chạy trên host, chọn mục tiêu là người chơi còn sống gần nhất; máy khách hiện bản sao theo ảnh chụp 10 lần/giây. Sát thương lên người chơi khác được chuyển về máy của người đó.
+- [x] **Chết trong co-op:** hồi sinh trên tàu sau 5 giây thay vì Game Over cả đội; Game Over chỉ khi tàu hỏng và được báo cho mọi máy.
+- [x] **Vào muộn:** người vào sau nhận đủ mỏ đã khai thác, rương đã mở, rào chắn, chông, nhà ga, số toa.
+
+## Test (`Assets/_Project/Tests/Editor/`, chạy ở Test Runner > EditMode)
+
+- `NetMathTests`, `NetMessagesTests`, `SharedWorldRulesTests`: luật và phép tính đồng bộ.
+- `CoopHostSmokeTests`: tự mở scene, vào Play Mode, Host và chạy mọi hệ thống dùng chung.
+- `CoopTwoInstanceTests`: hai Unity (Host + Client) kết nối qua localhost và đối chiếu trạng thái. Chạy bằng `Tools\Run-CoopTwoInstanceTest.ps1` (đóng Unity Editor của dự án trước khi chạy).
+
+## Chưa làm
+
+- Âm thanh, hiệu ứng vung công cụ và hoạt ảnh nhân vật của người chơi khác chưa đồng bộ.
+- Kho đồ cá nhân, chế tạo, lò nung, thương nhân vẫn là của riêng từng người (không qua host kiểm tra).
+- Chưa thử qua Unity Relay/Internet và chưa thử đủ 5 người; test hai phiên bản chạy trực tiếp qua localhost.
+- Đã viết nhưng chưa được test hai phiên bản kiểm chứng: người vào muộn khi thế giới đã thay đổi, mở rương, và xả áp / sửa tàu / tua thời gian gửi từ máy khách.

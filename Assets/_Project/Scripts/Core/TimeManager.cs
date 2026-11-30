@@ -1,4 +1,5 @@
 using UnityEngine;
+using TrainSimulator.Network;
 
 namespace TrainSimulator.Core
 {
@@ -29,6 +30,7 @@ namespace TrainSimulator.Core
         public bool IsNight => isNight;
         public bool IsFastForward => isFastForward;
         public float CurrentHour24 { get; private set; } = 8f;
+        public float PhaseTimer => phaseTimer;
 
         public void Initialize(GameBalanceConfig balanceConfig, Light sunLight)
         {
@@ -67,15 +69,36 @@ namespace TrainSimulator.Core
         {
             if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
 
+            // The shared clock does not run until a session is hosted or joined.
+            if (NetSession.IsInLobby) return;
+
             if (Input.GetKeyDown(KeyCode.F1))
             {
-                isFastForward = !isFastForward;
-                EventBus.RaiseNotification(isFastForward ? "Time Fast-Forward ON (x15)" : "Time Speed Normal (x1)");
+                if (NetSession.IsReplica)
+                {
+                    if (NetSession.Ready) NetSession.Shared.RequestToggleFastForwardServerRpc();
+                }
+                else
+                {
+                    ToggleFastForward();
+                }
             }
 
             float dayDur = config != null ? config.dayDurationSeconds : 240f;
             float nightDur = config != null ? config.nightDurationSeconds : 120f;
             float mult = isFastForward ? (config != null ? config.fastForwardMultiplier : 15f) : 1f;
+
+            if (NetSession.IsReplica)
+            {
+                // Clients only extrapolate between server samples and never cross a day/night
+                // boundary on their own: the host decides when the phase flips.
+                float limit = (isNight ? nightDur : dayDur) - 0.001f;
+                phaseTimer = Mathf.Min(limit, phaseTimer + Time.deltaTime * mult);
+                UpdateClockValues();
+                ApplyAtmosphere();
+                EventBus.RaiseTimeUpdated(currentDay, CurrentHour24, isNight);
+                return;
+            }
 
             phaseTimer += Time.deltaTime * mult;
 
@@ -84,7 +107,7 @@ namespace TrainSimulator.Core
                 phaseTimer -= dayDur;
                 isNight = true;
                 EventBus.RaiseDayPhaseChanged(true);
-                EventBus.RaiseNotification("Nightfall — Blood Moon rises!");
+                EventBus.RaiseNotification(NightfallMessage);
             }
             else if (isNight && phaseTimer >= nightDur)
             {
@@ -92,11 +115,44 @@ namespace TrainSimulator.Core
                 isNight = false;
                 currentDay++;
                 EventBus.RaiseDayPhaseChanged(false);
-                EventBus.RaiseNotification($"Day {currentDay} — Dawn breaks.");
+                EventBus.RaiseNotification(DawnMessage(currentDay));
             }
 
             UpdateClockValues();
             ApplyAtmosphere();
+            EventBus.RaiseTimeUpdated(currentDay, CurrentHour24, isNight);
+        }
+
+        private const string NightfallMessage = "Nightfall — Blood Moon rises!";
+        private static string DawnMessage(int day) => $"Day {day} — Dawn breaks.";
+
+        /// <summary>Toggles x15 time. Only the authority (offline game or host) may call this.</summary>
+        public void ToggleFastForward()
+        {
+            isFastForward = !isFastForward;
+            NetSession.Notify(isFastForward ? "Time Fast-Forward ON (x15)" : "Time Speed Normal (x1)");
+        }
+
+        /// <summary>
+        /// Client side: adopt the host's clock. Raises the same day/night events the
+        /// local simulation would have raised, so the HUD, spawner and station logic react.
+        /// </summary>
+        public void ApplyNetworkState(int day, float timer, bool night, bool fastForward)
+        {
+            bool phaseChanged = night != isNight;
+            currentDay = Mathf.Max(1, day);
+            phaseTimer = Mathf.Max(0f, timer);
+            isNight = night;
+            isFastForward = fastForward;
+
+            UpdateClockValues();
+            if (Application.isPlaying) ApplyAtmosphere();
+
+            if (phaseChanged)
+            {
+                EventBus.RaiseDayPhaseChanged(isNight);
+                EventBus.RaiseNotification(isNight ? NightfallMessage : DawnMessage(currentDay));
+            }
             EventBus.RaiseTimeUpdated(currentDay, CurrentHour24, isNight);
         }
 

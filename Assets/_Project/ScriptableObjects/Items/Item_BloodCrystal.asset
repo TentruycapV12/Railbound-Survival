@@ -1,0 +1,27 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d4279960c81328c4e8c077eb1ab9cbcc, type: 3}
+  m_Name: Item_BloodCrystal
+  m_EditorClassIdentifier: Assembly-CSharp::TrainSimulator.UI.Inventory.InventoryItemData
+  itemId: mat_blood_crystal
+  itemName: "Huy\u1EBFt tinh th\u1EA1ch"
+  category: 2
+  equipSlot: 0
+  icon: {fileID: 21300000, guid: 5efe2db0fa8735f4c980d95b5dfa01b2, type: 3}
+  maxStack: 99
+  conditionLabel: 
+  description: "Tinh th\u1EC3 n\u0103ng l\u01B0\u1EE3ng \u0111\u1ECF r\u1EF1c ch\u1EC9
+    xu\u1EA5t hi\u1EC7n v\xE0o \u0111\xEAm Tr\u0103ng \u0110\u1ECF."
+  syncWithCoreResource: 1
+  mappedResource: 4
+  craftIngredients: []
+  craftOutputCount: 1

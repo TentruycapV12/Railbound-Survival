@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Train;
 
 namespace TrainSimulator.AI
@@ -49,6 +50,9 @@ namespace TrainSimulator.AI
             if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
             if (timeManager == null || zombiePrefab == null) return;
 
+            // Waves are run by the authority only; clients show puppets of the host's enemies.
+            if (NetSession.IsInLobby || NetSession.IsReplica) return;
+
             activeZombies.RemoveAll(z => z == null || z.IsDead);
 
             if (!timeManager.IsNight) return;
@@ -73,12 +77,31 @@ namespace TrainSimulator.AI
             }
         }
 
+        /// <summary>Spawns a host-run (or offline) enemy. Does nothing on a client.</summary>
         public EnemyAI SpawnZombie(Vector3 worldPos)
         {
-            if (zombiePrefab == null) return null;
+            if (NetSession.IsReplica) return null;
+
             worldPos.y = EnemyAI.SampleGroundHeight(worldPos);
-            GameObject zGo = Instantiate(zombiePrefab, worldPos, Quaternion.identity);
-            zGo.name = "BloodMoon_Zombie";
+            EnemyAI ai = CreateZombie(worldPos, Quaternion.identity, "BloodMoon_Zombie");
+            if (ai != null) activeZombies.Add(ai);
+            return ai;
+        }
+
+        /// <summary>Client side: creates the local copy of a host enemy.</summary>
+        public EnemyAI SpawnPuppet(int netId, Vector3 worldPos, float yaw)
+        {
+            EnemyAI ai = CreateZombie(worldPos, Quaternion.Euler(0f, yaw, 0f), $"BloodMoon_Zombie_Puppet_{netId}");
+            if (ai != null) ai.ConfigureAsPuppet(netId);
+            return ai;
+        }
+
+        private EnemyAI CreateZombie(Vector3 worldPos, Quaternion rot, string objectName)
+        {
+            if (zombiePrefab == null) return null;
+
+            GameObject zGo = Instantiate(zombiePrefab, worldPos, rot);
+            zGo.name = objectName;
             int enemyLayer = LayerMask.NameToLayer("Enemy");
             if (enemyLayer >= 0)
             {
@@ -96,7 +119,7 @@ namespace TrainSimulator.AI
 
             EnemyAI ai = zGo.GetComponent<EnemyAI>() ?? zGo.AddComponent<EnemyAI>();
             ai.Initialize(config);
-            activeZombies.Add(ai);
+            ZombieModelRebuilder.UpgradeZombieInstance(zGo);
             return ai;
         }
     }

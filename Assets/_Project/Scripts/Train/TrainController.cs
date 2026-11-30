@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 
 namespace TrainSimulator.Train
 {
@@ -26,6 +27,12 @@ namespace TrainSimulator.Train
         private bool isStationAutoBraking = false;
         private float stationBrakeTargetZ = 0f;
         private System.Action onStationArrivedCallback;
+
+        // Client replica state (last values received from the host)
+        private bool hasNetState = false;
+        private float netZ = 0f;
+        private float netSpeed = 0f;
+        private float netSampleTime = 0f;
 
         public ThrottleLevel CurrentThrottle => currentThrottle;
         public float CurrentSpeed => currentSpeed;
@@ -71,6 +78,9 @@ namespace TrainSimulator.Train
             if (GameManager.Instance != null && GameManager.Instance.IsGameOver) return;
             if (stats == null) return;
 
+            // The train stays parked until a session is hosted or joined.
+            if (NetSession.IsInLobby) return;
+
             if (GameManager.Instance == null || !GameManager.Instance.IsUIOpen)
             {
                 if (Input.GetKeyDown(KeyCode.T))
@@ -83,6 +93,12 @@ namespace TrainSimulator.Train
             }
 
             float dt = Time.deltaTime;
+
+            if (NetSession.IsReplica)
+            {
+                UpdateReplica(dt);
+                return;
+            }
 
             if (isStationAutoBraking)
             {
@@ -133,7 +149,7 @@ namespace TrainSimulator.Train
             {
                 currentThrottle = ThrottleLevel.Stop;
                 UpdateThrottleLamp();
-                EventBus.RaiseNotification("Out of fuel! Train stopped.");
+                NetSession.Notify("Out of fuel! Train stopped.");
             }
 
             float targetSpeed = 0f;
@@ -179,6 +195,53 @@ namespace TrainSimulator.Train
             EventBus.RaiseTrainStatsChanged(stats.Fuel, stats.Pressure, stats.Durability, currentSpeed);
         }
 
+        /// <summary>
+        /// Client side: adopt the host's train state. Position is eased in UpdateReplica.
+        /// </summary>
+        public void ApplyNetworkState(float z, float speed, ThrottleLevel throttle, bool autoBraking)
+        {
+            netZ = z;
+            netSpeed = Mathf.Max(0f, speed);
+            netSampleTime = Time.time;
+            hasNetState = true;
+
+            currentSpeed = netSpeed;
+            isStationAutoBraking = autoBraking;
+            if (throttle != currentThrottle)
+            {
+                currentThrottle = throttle;
+                UpdateThrottleLamp();
+                if (SoundManager.Instance != null) SoundManager.Instance.PlayThrottle();
+            }
+        }
+
+        /// <summary>
+        /// Client side: jump straight to the host's position (used once when joining a session).
+        /// </summary>
+        public void SnapToNetworkState()
+        {
+            if (!hasNetState) return;
+            transform.position = new Vector3(transform.position.x, transform.position.y, netZ);
+            LastFrameDelta = Vector3.zero;
+            Physics.SyncTransforms();
+        }
+
+        private void UpdateReplica(float dt)
+        {
+            if (hasNetState)
+            {
+                float age = Mathf.Min(0.5f, Time.time - netSampleTime);
+                float nextZ = TrainReplicaMotion.Step(transform.position.z, netZ, netSpeed, age, dt);
+                Vector3 newPos = new Vector3(transform.position.x, transform.position.y, nextZ);
+                LastFrameDelta = newPos - transform.position;
+                transform.position = newPos;
+                if (currentSpeed > 0.001f) SpinWheels(dt);
+            }
+
+            UpdateSmokeAndAudio();
+            EventBus.RaiseTrainStatsChanged(stats.Fuel, stats.Pressure, stats.Durability, currentSpeed);
+        }
+
         private void SpinWheels(float dt)
         {
             float degPerSec = (currentSpeed / Mathf.Max(0.1f, wheelRadius)) * Mathf.Rad2Deg;
@@ -212,6 +275,9 @@ namespace TrainSimulator.Train
 
         public void BeginStationBraking(float targetStopZ, System.Action onArrived = null)
         {
+            // Only the authority drives the train; clients follow the synced position.
+            if (NetSession.IsReplica) return;
+
             onStationArrivedCallback = onArrived;
             float clampedTarget = Mathf.Clamp(targetStopZ, minTrackZ, maxTrackZ);
             if (transform.position.z >= clampedTarget - 0.08f)
@@ -274,6 +340,14 @@ namespace TrainSimulator.Train
                 EventBus.RaiseNotification("Approaching Station — Auto-braking engaged.");
                 return;
             }
+
+            // Clients ask the host to move the lever; the new throttle comes back synced.
+            if (NetSession.IsReplica)
+            {
+                if (NetSession.Ready) NetSession.Shared.RequestCycleThrottleServerRpc();
+                return;
+            }
+
             if (stats != null && stats.Fuel <= 0f)
             {
                 currentThrottle = ThrottleLevel.Stop;
@@ -290,7 +364,7 @@ namespace TrainSimulator.Train
 
             string label = currentThrottle == ThrottleLevel.Stop ? "STOP"
                 : (currentThrottle == ThrottleLevel.Slow ? "SLOW" : "FULL");
-            EventBus.RaiseNotification($"Throttle set to: {label}");
+            NetSession.Notify($"Throttle set to: {label}");
         }
 
         public void SetThrottle(ThrottleLevel level)

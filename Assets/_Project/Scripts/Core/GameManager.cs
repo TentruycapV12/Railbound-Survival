@@ -1,5 +1,7 @@
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.SceneManagement;
+using TrainSimulator.World;
 
 namespace TrainSimulator.Core
 {
@@ -30,6 +32,10 @@ namespace TrainSimulator.Core
                 return;
             }
             Instance = this;
+
+            // A fresh run (first load or restart) starts with every node standing and every chest full.
+            ResourceNode.ResetKnownState();
+            SupplyChest.ResetKnownState();
         }
 
         private void Start()
@@ -55,6 +61,12 @@ namespace TrainSimulator.Core
         {
             if (IsGameOver && Input.GetKeyDown(KeyCode.R))
             {
+                // Leave the co-op session first so the reloaded scene starts back in the lobby.
+                NetworkManager nm = NetworkManager.Singleton;
+                if (nm != null && nm.IsListening)
+                {
+                    nm.Shutdown();
+                }
                 SceneManager.LoadScene(SceneManager.GetActiveScene().buildIndex);
             }
         }
@@ -102,6 +114,12 @@ namespace TrainSimulator.Core
         {
             Cursor.lockState = locked ? CursorLockMode.Locked : CursorLockMode.None;
             Cursor.visible = !locked;
+        }
+
+        public void SetUIOpen(bool open)
+        {
+            IsUIOpen = open;
+            SetCursorLocked(!open);
         }
     }
 }

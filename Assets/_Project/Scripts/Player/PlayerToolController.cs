@@ -2,6 +2,7 @@ using System;
 using UnityEngine;
 using TrainSimulator.AI;
 using TrainSimulator.Core;
+using TrainSimulator.Network;
 using TrainSimulator.Train;
 using TrainSimulator.World;
 
@@ -34,6 +35,35 @@ namespace TrainSimulator.Player
         private Vector3 baseHolderLocalPos = new Vector3(0.35f, -0.30f, 0.60f);
 
         public string LookTargetPrompt { get; private set; }
+
+        /// <summary>Whether the flashlight is switched on (synced to other players).</summary>
+        public bool IsTorchOn => isTorchOn;
+
+        /// <summary>Wood material used for spikes placed by any player on this machine.</summary>
+        public static Material SharedSpikeMaterial { get; private set; }
+
+        private void Awake()
+        {
+            if (spikeWoodMaterial != null) SharedSpikeMaterial = spikeWoodMaterial;
+        }
+
+        /// <summary>
+        /// Shows the tool a remote player holds. Works while this component is disabled,
+        /// which is the case for every player that is not controlled on this machine.
+        /// </summary>
+        public void ShowRemoteTool(ToolType toolType, bool torchOn)
+        {
+            if (toolHolder != null) toolHolder.gameObject.SetActive(toolType != ToolType.None);
+            if (visualAxe != null) visualAxe.SetActive(toolType == ToolType.Axe);
+            if (visualPickaxe != null) visualPickaxe.SetActive(toolType == ToolType.Pickaxe);
+            if (visualHammer != null) visualHammer.SetActive(toolType == ToolType.RepairHammer);
+            if (visualBattleAxe != null) visualBattleAxe.SetActive(toolType == ToolType.IronAxe);
+            if (visualSword != null) visualSword.SetActive(toolType == ToolType.IronSword);
+            if (visualShotgun != null) visualShotgun.SetActive(toolType == ToolType.Shotgun);
+            if (visualTorch != null) visualTorch.SetActive(toolType == ToolType.Flashlight);
+            isTorchOn = torchOn;
+            if (torchLight != null) torchLight.enabled = torchOn;
+        }
 
         public void Initialize(Transform cam, Inventory inv, PlayerStats stats, Transform holder,
             GameObject axeObj, GameObject pickObj, GameObject hammerObj, GameObject battleAxeObj, GameObject swordObj,
@@ -296,7 +326,20 @@ namespace TrainSimulator.Player
                 ResourceNode node = hit.collider.GetComponent<ResourceNode>() ?? hit.collider.GetComponentInParent<ResourceNode>();
                 if (node != null && !node.IsDepleted)
                 {
-                    if (node.TakeHarvestHit(tool, out ResourceType rType, out int amount))
+                    if (NetSession.IsOnline && NetSession.Ready)
+                    {
+                        // Co-op: the host owns node health and hands the yield to whoever landed the last hit.
+                        float hitDamage = node.ComputeHarvestDamage(tool);
+                        node.PlayHitFeedback();
+                        if (SoundManager.Instance != null)
+                        {
+                            bool isWood = node.Data != null && node.Data.resourceType == ResourceType.Wood;
+                            if (isWood) SoundManager.Instance.PlayChopWood();
+                            else SoundManager.Instance.PlayMineOre();
+                        }
+                        NetSession.Shared.RequestHarvestHitServerRpc(node.NetKey, hitDamage);
+                    }
+                    else if (node.TakeHarvestHit(tool, out ResourceType rType, out int amount))
                     {
                         if (SoundManager.Instance != null)
                         {
@@ -398,7 +441,15 @@ namespace TrainSimulator.Player
                         Quaternion rot = Quaternion.LookRotation(new Vector3(cameraTransform.forward.x, 0f, cameraTransform.forward.z).normalized);
                         float sHp = GameManager.Instance != null && GameManager.Instance.BalanceConfig != null ? GameManager.Instance.BalanceConfig.spikesHP : 120f;
                         float sDmg = GameManager.Instance != null && GameManager.Instance.BalanceConfig != null ? GameManager.Instance.BalanceConfig.spikesDamage : 25f;
-                        WoodenSpikes.SpawnSpikes(pos, rot, spikeWoodMaterial, sHp, sDmg);
+                        if (NetSession.IsOnline && NetSession.Ready)
+                        {
+                            // Co-op: the host places the spikes for everyone.
+                            NetSession.Shared.RequestPlaceSpikesServerRpc(pos, rot.eulerAngles.y);
+                        }
+                        else
+                        {
+                            WoodenSpikes.SpawnSpikes(pos, rot, spikeWoodMaterial, sHp, sDmg);
+                        }
                         if (SoundManager.Instance != null) SoundManager.Instance.PlayBarricadeBuild();
                         EventBus.RaiseNotification("Placed Wooden Spikes (-3 Wood)");
                     }
