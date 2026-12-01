@@ -26,7 +26,9 @@ namespace TrainSimulator.Player
         [SerializeField] private GameObject visualShotgun;
         [SerializeField] private GameObject visualTorch;
         [SerializeField] private Light torchLight;
+        [SerializeField] private Light muzzleFlashLight;
         private bool isTorchOn = false;
+        private float muzzleFlashTimer = 0f;
 
         private Camera playerCam;
         private float cooldownTimer = 0f;
@@ -107,10 +109,17 @@ namespace TrainSimulator.Player
 
         private void HandleHotbarChanged(int slot)
         {
-            if (inventory != null && inventory.ActiveTool != null && inventory.ActiveTool.toolType == ToolType.Flashlight)
+            if (inventory != null && inventory.ActiveTool != null)
             {
-                isTorchOn = true;
-                if (torchLight != null) torchLight.enabled = true;
+                if (inventory.ActiveTool.toolType == ToolType.Flashlight)
+                {
+                    isTorchOn = true;
+                    if (torchLight != null) torchLight.enabled = true;
+                }
+                else if (inventory.ActiveTool.isRanged && SoundManager.Instance != null)
+                {
+                    SoundManager.Instance.PlayWeaponEquip();
+                }
             }
             UpdateToolVisual();
         }
@@ -392,37 +401,37 @@ namespace TrainSimulator.Player
         {
             if (!inventory.TryConsumeResource(ResourceType.ShotgunAmmo, 1))
             {
-                EventBus.RaiseNotification("Out of Shotgun Ammo! Craft at Workbench or Trade at Safe Outpost.");
+                EventBus.RaiseNotification("Out of .50 AE Ammo! Craft at Workbench or Trade at Safe Outpost.");
                 return;
             }
 
-            cooldownTimer = tool.swingCooldown;
-            swingAnimTimer = 0.22f;
+            cooldownTimer = Mathf.Min(tool.swingCooldown, 0.32f);
+            swingAnimTimer = 0.24f;
+            if (muzzleFlashLight != null)
+            {
+                muzzleFlashLight.enabled = true;
+                muzzleFlashTimer = 0.055f;
+            }
             if (SoundManager.Instance != null) SoundManager.Instance.PlayShotgunBlast();
 
-            // Multi-pellet spread raycast (5 pellets)
-            int pellets = 5;
-            float pelletDmg = tool.damage / 3f;
-            float spread = isBlocking ? 0.025f : 0.055f;
-
-            for (int p = 0; p < pellets; p++)
+            // Precision heavy .50 AE Desert Eagle round (CS2 / CS 1.6 feel!)
+            float spread = isBlocking ? 0.003f : 0.014f;
+            float dmg = Mathf.Max(tool.damage, 85f);
+            Vector3 dir = cameraTransform.forward
+                + cameraTransform.right * UnityEngine.Random.Range(-spread, spread)
+                + cameraTransform.up * UnityEngine.Random.Range(-spread, spread);
+            Ray ray = new Ray(cameraTransform.position, dir.normalized);
+            RaycastHit[] hits = Physics.RaycastAll(ray, Mathf.Max(tool.range, 65f), ~0, QueryTriggerInteraction.Collide);
+            Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
+            foreach (var h in hits)
             {
-                Vector3 dir = cameraTransform.forward
-                    + cameraTransform.right * UnityEngine.Random.Range(-spread, spread)
-                    + cameraTransform.up * UnityEngine.Random.Range(-spread, spread);
-                Ray ray = new Ray(cameraTransform.position, dir.normalized);
-                RaycastHit[] hits = Physics.RaycastAll(ray, tool.range, ~0, QueryTriggerInteraction.Collide);
-                Array.Sort(hits, (a, b) => a.distance.CompareTo(b.distance));
-                foreach (var h in hits)
+                if (h.collider.transform.IsChildOf(transform)) continue;
+                EnemyAI enemy = h.collider.GetComponent<EnemyAI>() ?? h.collider.GetComponentInParent<EnemyAI>();
+                if (enemy != null && !enemy.IsDead)
                 {
-                    if (h.collider.transform.IsChildOf(transform)) continue;
-                    EnemyAI enemy = h.collider.GetComponent<EnemyAI>() ?? h.collider.GetComponentInParent<EnemyAI>();
-                    if (enemy != null && !enemy.IsDead)
-                    {
-                        enemy.TakeDamage(pelletDmg, dir.normalized * 1.1f);
-                    }
-                    break;
+                    enemy.TakeDamage(dmg, dir.normalized * 3.2f);
                 }
+                break;
             }
         }
 
@@ -491,14 +500,21 @@ namespace TrainSimulator.Player
                 }
             }
 
+            if (muzzleFlashTimer > 0f)
+            {
+                muzzleFlashTimer -= Time.deltaTime;
+                if (muzzleFlashTimer <= 0f && muzzleFlashLight != null)
+                    muzzleFlashLight.enabled = false;
+            }
+
             if (swingAnimTimer > 0f)
             {
                 swingAnimTimer -= Time.deltaTime;
                 float t = Mathf.Sin((swingAnimTimer / 0.25f) * Mathf.PI);
                 if (isGun)
                 {
-                    targetPos += new Vector3(0f, 0.03f * t, -0.14f * t);
-                    targetRot = Quaternion.Euler(-16f * t, 0f, 0f);
+                    targetPos += new Vector3(0f, 0.045f * t, -0.11f * t);
+                    targetRot = Quaternion.Euler(-26f * t, 0f, 0f);
                 }
                 else
                 {
