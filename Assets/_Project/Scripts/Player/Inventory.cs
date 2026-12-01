@@ -36,8 +36,10 @@ namespace TrainSimulator.Player
 
         private void Start()
         {
-            // Give a small starter wood/coal ration? No, keep 0 or minimal so player mines,
-            // wait: let's start clean at 0 so Stage 1 loop ("chặt cây/đào mỏ -> nạp nhiên liệu & đúc vũ khí") is meaningful!
+            if (hotbar != null && hotbar.Length > 3 && hotbar[3] != null && hotbar[3].isRanged && GetCount(ResourceType.ShotgunAmmo) < 21)
+            {
+                resources[ResourceType.ShotgunAmmo] = 21;
+            }
             EventBus.RaiseInventoryChanged();
             EventBus.RaiseHotbarChanged(activeSlotIndex);
         }

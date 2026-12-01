@@ -19,6 +19,7 @@ namespace TrainSimulator.Core
         private AudioClip clipSteamHiss;
         private AudioClip clipCraftForge;
         private AudioClip clipShotgunBlast;
+        private AudioClip clipWeaponEquip;
         private AudioClip clipZombieGroan;
         private AudioClip clipBarricadeBuild;
         private AudioClip clipEatHeal;
@@ -60,8 +61,10 @@ namespace TrainSimulator.Core
         {
             if (trainLoopSource == null) return;
             float norm = Mathf.Clamp01(currentSpeed / Mathf.Max(1f, maxSpeed));
-            trainLoopSource.volume = currentSpeed > 0.08f ? Mathf.Lerp(0.18f, 0.55f, norm) : 0.03f;
-            trainLoopSource.pitch = currentSpeed > 0.08f ? Mathf.Lerp(0.65f, 1.55f, norm) : 0.55f;
+            float targetVol = currentSpeed > 0.08f ? Mathf.Lerp(0.24f, 0.72f, norm) : 0.0f;
+            float targetPitch = currentSpeed > 0.08f ? Mathf.Lerp(0.80f, 1.18f, norm) : 0.78f;
+            trainLoopSource.volume = Mathf.MoveTowards(trainLoopSource.volume, targetVol, Time.deltaTime * 0.9f);
+            trainLoopSource.pitch = Mathf.Lerp(trainLoopSource.pitch, targetPitch, Time.deltaTime * 4f);
         }
 
         public void PlayChopWood() => PlayOneShot(clipChopWood, 0.75f, Random.Range(0.92f, 1.08f));
@@ -70,7 +73,8 @@ namespace TrainSimulator.Core
         public void PlayThrottle() => PlayOneShot(clipThrottle, 0.80f, 1.0f);
         public void PlaySteamHiss() => PlayOneShot(clipSteamHiss, 0.65f, 1.0f);
         public void PlayCraftForge() => PlayOneShot(clipCraftForge, 0.82f, 1.0f);
-        public void PlayShotgunBlast() => PlayOneShot(clipShotgunBlast, 0.90f, Random.Range(0.94f, 1.06f));
+        public void PlayShotgunBlast() => PlayOneShot(clipShotgunBlast, 0.95f, Random.Range(0.97f, 1.03f));
+        public void PlayWeaponEquip() => PlayOneShot(clipWeaponEquip, 0.70f, Random.Range(0.96f, 1.04f));
         public void PlayZombieGroan() => PlayOneShot(clipZombieGroan, 0.55f, Random.Range(0.85f, 1.15f));
         public void PlayBarricadeBuild() => PlayOneShot(clipBarricadeBuild, 0.80f, Random.Range(0.95f, 1.08f));
         public void PlayEatHeal() => PlayOneShot(clipEatHeal, 0.65f, 1.0f);
@@ -84,16 +88,9 @@ namespace TrainSimulator.Core
 
         private void GenerateClips()
         {
-            // 1. Train chug loop (0.8s with 2 double-beat puffs + rail clack)
-            clipTrainChug = BuildClip("SFX_TrainChug", 0.8f, (t, dur) =>
-            {
-                float beat = (t % 0.4f) / 0.4f;
-                float env = Mathf.Exp(-beat * 9f);
-                float chug = (Mathf.Sin(t * 95f) * 0.35f + PseudoNoise(t * 1400f) * 0.65f) * env;
-                float clack = (t > 0.36f && t < 0.41f) ? PseudoNoise(t * 3200f) * 0.35f : 0f;
-                float rumble = Mathf.Sin(t * 48f * Mathf.PI * 2f) * 0.15f;
-                return (chug + clack + rumble) * 0.65f;
-            });
+            // 1. Load REAL recorded steam locomotive loop from Resources/Audio/Train_RealLoop (replaces old synth!)
+            clipTrainChug = Resources.Load<AudioClip>("Audio/Train_RealLoop");
+            clipWeaponEquip = Resources.Load<AudioClip>("Audio/Deagle_Equip_CS");
 
             // 2. Ambient wind loop (2.0s soft filtered noise)
             clipAmbientWind = BuildClip("SFX_Wind", 2.0f, (t, dur) =>
@@ -151,14 +148,18 @@ namespace TrainSimulator.Core
                 return bell * env;
             });
 
-            // 9. Shotgun blast (0.32s punchy boom + crack)
-            clipShotgunBlast = BuildClip("SFX_ShotgunBlast", 0.32f, (t, dur) =>
+            // 9. Desert Eagle .50 AE CS2/CS1.6-style heavy gunshot (falls back to synth if file missing)
+            clipShotgunBlast = Resources.Load<AudioClip>("Audio/Deagle_Shot_CS");
+            if (clipShotgunBlast == null)
             {
-                float env = Mathf.Exp(-t * 14f);
-                float boom = Mathf.Sin(2f * Mathf.PI * (110f - t * 240f) * t) * 0.7f;
-                float crack = PseudoNoise(t * 4800f) * Mathf.Exp(-t * 18f) * 0.85f;
-                return (boom + crack) * env;
-            });
+                clipShotgunBlast = BuildClip("SFX_ShotgunBlast", 0.32f, (t, dur) =>
+                {
+                    float env = Mathf.Exp(-t * 14f);
+                    float boom = Mathf.Sin(2f * Mathf.PI * (110f - t * 240f) * t) * 0.7f;
+                    float crack = PseudoNoise(t * 4800f) * Mathf.Exp(-t * 18f) * 0.85f;
+                    return (boom + crack) * env;
+                });
+            }
 
             // 10. Zombie groan (0.45s low raspy growl)
             clipZombieGroan = BuildClip("SFX_ZombieGroan", 0.45f, (t, dur) =>

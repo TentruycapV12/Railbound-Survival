@@ -13,13 +13,13 @@ MonoBehaviour:
   m_Name: Tool_Shotgun
   m_EditorClassIdentifier: 
   toolType: 6
-  displayName: Double Shotgun
+  displayName: Desert Eagle .50 AE
   tier: 2
-  damage: 75
+  damage: 95
   harvestPower: 5
   repairAmount: 0
-  swingCooldown: 0.75
-  range: 32
+  swingCooldown: 0.28
+  range: 75
   canHarvestWood: 0
   canHarvestOre: 0
   canRepairTrain: 0

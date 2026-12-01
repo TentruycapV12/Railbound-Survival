@@ -50,15 +50,20 @@ namespace TrainSimulator.Train
             if (tc == null) return;
 
             Transform loco = tc.transform.Find("Locomotive");
-            bool needsLoco = loco != null && (loco.Find("Locomotive_Placeholder") != null || loco.Find("Loco_VisualModel") == null);
+            bool hasCustomLoco = loco != null && loco.Find("CustomLocomotiveModel") != null;
+            bool needsLoco = !hasCustomLoco && loco != null && (loco.Find("Locomotive_Placeholder") != null || loco.Find("Loco_VisualModel") == null);
             Transform workshop = tc.transform.Find("WorkshopCar");
             bool needsWorkshop = workshop != null && workshop.Find("Workshop_VisualModel") == null;
             Transform cargo = tc.transform.Find("CargoCar");
-            bool needsCargo = cargo != null && cargo.Find("CargoCar_VisualModel") == null;
+            bool hasCustomCargo = cargo != null && cargo.Find("CustomTailCarModel") != null;
+            bool needsCargo = !hasCustomCargo && cargo != null && cargo.Find("CargoCar_VisualModel") == null;
 
             if (needsLoco || needsWorkshop || needsCargo)
             {
-                RebuildTrain(tc.gameObject);
+                EnsureMaterials();
+                if (needsLoco) RebuildLocomotive(loco);
+                if (needsWorkshop) RebuildWorkshopCar(workshop);
+                if (needsCargo) RebuildCargoCaboose(cargo, tc.transform);
             }
         }
 
